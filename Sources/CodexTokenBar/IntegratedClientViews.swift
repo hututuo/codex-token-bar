@@ -95,7 +95,7 @@ struct ClientQuotaSettingsView: View {
 
 struct ClientQuotaRings: View {
     @AppStorage(ClientQuotaSelection.key) private var selectionRaw = ""
-    @AppStorage("claude.weeklyPace.fullWindowPercent") private var claudeFullWindowPercent = ClaudeWeeklyPacePlan.defaultFullWindowPercent
+    private let claudeFullWindowPercent = ClaudeWeeklyPacePlan.defaultFullWindowPercent
     @ObservedObject private var clients = MultiClientUsageStore.shared
     let items: [ClientQuotaItem]
     var body: some View {

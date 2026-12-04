@@ -220,7 +220,7 @@ struct ClaudeLocalQuotaReadings: View {
     var compact = false
     var showReset = false
     @ObservedObject private var store = MultiClientUsageStore.shared
-    @AppStorage("claude.weeklyPace.fullWindowPercent") private var fullWindowPercent = ClaudeWeeklyPacePlan.defaultFullWindowPercent
+    private let fullWindowPercent = ClaudeWeeklyPacePlan.defaultFullWindowPercent
     var body: some View {
         VStack(alignment: compact ? .center : .leading, spacing: 4) {
             Text("Claude CLI 额度").font(compact ? .system(size: 9) : .headline)
@@ -231,11 +231,6 @@ struct ClaudeLocalQuotaReadings: View {
                 Text("Claude Desktop 额度").font(compact ? .system(size: 9) : .headline)
                 ClientQuotaReadingView(reading: ClaudeCapturedQuotaProvider(snapshot: store.claudeDesktopQuota, client: .claudeDesktop).reading(), compact: compact)
                 ClaudeWeeklyPaceTextView(label: "Claude Desktop", snapshot: store.claudeDesktopQuota, fullWindowPercent: fullWindowPercent)
-            }
-            if !compact {
-                Stepper("满额 5 小时窗口折合周额度 \(ClaudeWeeklyPaceText.percent(fullWindowPercent))",
-                    value: $fullWindowPercent, in: 1...100, step: 1)
-                    .font(.caption)
             }
             if !compact { Text("额度仅从本地读取").font(.caption).foregroundStyle(.secondary) }
         }

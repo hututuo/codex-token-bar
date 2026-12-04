@@ -58,8 +58,7 @@ final class ClaudeWeeklyPaceMenuBarController: NSObject {
         ensureStatusItem()
         guard let button = statusItem?.button else { return }
         let now = Date()
-        let windowPercent = UserDefaults.standard.object(forKey: Self.windowPercentKey) as? Double
-            ?? ClaudeWeeklyPacePlan.defaultFullWindowPercent
+        let windowPercent = ClaudeWeeklyPacePlan.defaultFullWindowPercent
         guard let account = ClaudeWeeklyPaceAccount.available(in: store, now: now, fullWindowPercent: windowPercent).first,
               let plan = ClaudeWeeklyPacePlan(snapshot: account.snapshot, now: now, fullWindowPercent: windowPercent) else {
             button.attributedTitle = Self.titleWithoutReading
@@ -138,7 +137,7 @@ final class ClaudeWeeklyPaceMenuBarController: NSObject {
 
 private struct ClaudeWeeklyPacePopover: View {
     @ObservedObject var store: MultiClientUsageStore
-    @AppStorage("claude.weeklyPace.fullWindowPercent") private var fullWindowPercent = ClaudeWeeklyPacePlan.defaultFullWindowPercent
+    private let fullWindowPercent = ClaudeWeeklyPacePlan.defaultFullWindowPercent
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
