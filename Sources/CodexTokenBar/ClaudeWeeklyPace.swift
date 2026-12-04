@@ -107,14 +107,14 @@ struct ClaudeWeeklyPaceDay: Identifiable, Equatable, Sendable {
             && cycleStart.addingTimeInterval(Double($0) * 86_400) < deadline }
         var futureWholeWindows = Int(ceil(max(0, plan.remainingFullWindows - Double(todaySuggestion))))
 
-        return (0..<7).map { index in
+        return (0..<7).map { (index: Int) -> Self in
             let start = cycleStart.addingTimeInterval(Double(index) * 86_400)
             let end = min(start.addingTimeInterval(86_400), plan.weeklyResetsAt)
             let isToday = index == currentIndex
             let baseline = latest(at: start)
             let final = latest(at: min(end, now))
-            let baselineUsed = baseline?.usedPercent ?? (index == 0 ? 0 : nil)
-            let actual = if let final, let baselineUsed {
+            let baselineUsed: Double? = baseline?.usedPercent ?? (index == 0 ? 0 : nil)
+            let actual: Double? = if let final, let baselineUsed {
                 max(0, (final.usedPercent - baselineUsed) / plan.fullWindowPercent)
             } else {
                 nil
