@@ -101,8 +101,7 @@ struct ClaudeWeeklyPaceDay: Identifiable, Equatable, Sendable {
             observations.last { $0.observedAt <= boundary }
         }
 
-        let naturalDailyTarget = plan.requiredWindowsPerDayUntilTarget.map { Int(ceil(max(0, $0))) } ?? 0
-        let todaySuggestion = max(plan.suggestedAdditionalWindowsToday, naturalDailyTarget)
+        let todaySuggestion = plan.suggestedAdditionalWindowsToday
         let futureIndices = (0..<7).filter { $0 > currentIndex
             && cycleStart.addingTimeInterval(Double($0) * 86_400) < deadline }
         var futureWholeWindows = Int(ceil(max(0, plan.remainingFullWindows - Double(todaySuggestion))))
