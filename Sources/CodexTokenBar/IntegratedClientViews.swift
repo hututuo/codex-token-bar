@@ -95,10 +95,19 @@ struct ClientQuotaSettingsView: View {
 
 struct ClientQuotaRings: View {
     @AppStorage(ClientQuotaSelection.key) private var selectionRaw = ""
+    @AppStorage("claude.weeklyPace.fullWindowPercent") private var claudeFullWindowPercent = ClaudeWeeklyPacePlan.defaultFullWindowPercent
+    @ObservedObject private var clients = MultiClientUsageStore.shared
     let items: [ClientQuotaItem]
     var body: some View {
         let items = self.items.filter(ClientQuotaSelection.decode(selectionRaw).includes)
         VStack(alignment: .leading, spacing: 14) {
+            ForEach(["claudeCode", "claudeDesktop"].filter { client in items.contains(where: { $0.client == client }) }, id: \.self) { client in
+                let isDesktop = client == "claudeDesktop"
+                ClaudeWeeklyPaceTextView(label: isDesktop ? "Claude Desktop" : "Claude Code",
+                    snapshot: isDesktop ? clients.claudeDesktopQuota : clients.claudeQuota,
+                    fullWindowPercent: claudeFullWindowPercent)
+                    .padding(.bottom, 2)
+            }
             ForEach(items.map(\.client).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { client in
                 VStack(alignment: .leading, spacing: 8) {
                     Label { Text(ClientDisplayScope.title(client)).font(.headline) } icon: {
