@@ -2,6 +2,17 @@ import XCTest
 @testable import CodexTokenBar
 
 final class OfflineClientQuotaTests: XCTestCase {
+    func testReaderSourcesForSameOrganizationCanJoinWithoutMixingOrganizations() {
+        let org = "4A6F50D8-2C34-45EC-8B45-54CF57F6A901"
+        let desktopHistory = ClientQuotaSourceIdentity.scoped("local-desktop-history", organization: org)
+        let httpCache = ClientQuotaSourceIdentity.scoped("local-desktop-http-cache", organization: org)
+        let anotherOrg = ClientQuotaSourceIdentity.scoped("local-desktop-http-cache", organization: "another-org")
+        XCTAssertTrue(ClientQuotaSourceIdentity.sameScope(desktopHistory, httpCache))
+        XCTAssertFalse(ClientQuotaSourceIdentity.sameScope(desktopHistory, anotherOrg))
+        XCTAssertTrue(ClientQuotaSourceIdentity.sameScope("local-statusline", "local-statusline"))
+        XCTAssertFalse(ClientQuotaSourceIdentity.sameScope("local-statusline", httpCache))
+    }
+
     func testDesktopCacheRetainsOvernightAndResetBoundaryReadingsWithoutInferringUsage() throws {
         let rows = try XCTUnwrap(try fixture()["claude"] as? [[String: Any]])
         let row = try XCTUnwrap(rows.first { $0["name"] as? String == "zstd" })

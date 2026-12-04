@@ -22,6 +22,22 @@ enum ClientQuotaSourceIdentity {
         return String(source[..<range.lowerBound])
     }
 
+    /// Match observations from separate local readers only when both carry the
+    /// same verified organization digest. Unscoped sources match by exact key.
+    static func sameScope(_ lhs: String, _ rhs: String) -> Bool {
+        func digest(_ source: String) -> String? {
+            guard let range = source.range(of: marker),
+                  source[range.upperBound...].count == 64,
+                  source[range.upperBound...].allSatisfy({ "0123456789abcdef".contains($0) }) else { return nil }
+            return String(source[range.upperBound...])
+        }
+        return switch (digest(lhs), digest(rhs)) {
+        case let (left?, right?): left == right
+        case (nil, nil): lhs == rhs
+        default: false
+        }
+    }
+
     static func historyLabel(_ source: String, ordinal: Int) -> String {
         base(source) == source ? "历史采样 · 身份未验证" : "历史采样 \(ordinal) · 独立组织"
     }

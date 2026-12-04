@@ -7,6 +7,7 @@ PRODUCT_NAME="CodexTokenBar"
 CONFIGURATION="${1:-debug}"
 APP_VERSION="${APP_VERSION:-0.9.11}"
 APP_BUILD="${APP_BUILD:-990}"
+APP_SOURCE_SHA="${APP_SOURCE_SHA:-$(git -C "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" rev-parse HEAD)}"
 BUNDLE_ID="local.codex.token-bar"
 SPARKLE_FEED_URL="${SPARKLE_FEED_URL:-https://raw.githubusercontent.com/hututuo/codex-token-bar/main/appcast.xml}"
 SPARKLE_PUBLIC_ED_KEY="${SPARKLE_PUBLIC_ED_KEY:-gzOiRKuKM4MkXj1OaYuL40U39RvfEWavuB8PaOdMDq0=}"
@@ -16,6 +17,8 @@ ENABLE_APP_SANDBOX="${ENABLE_APP_SANDBOX:-0}"
 
 write_info_plist() {
   local output_path="$1"
+  [[ "$APP_BUILD" =~ ^[0-9]+$ ]] || { echo "APP_BUILD must be numeric" >&2; exit 64; }
+  [[ "$APP_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "APP_SOURCE_SHA must be an exact git commit SHA" >&2; exit 64; }
   cat > "$output_path" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -46,6 +49,8 @@ write_info_plist() {
   <string>$APP_VERSION</string>
   <key>CFBundleVersion</key>
   <string>$APP_BUILD</string>
+  <key>TokenBarSourceSHA</key>
+  <string>$APP_SOURCE_SHA</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>NSHighResolutionCapable</key>

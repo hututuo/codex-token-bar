@@ -860,9 +860,9 @@ final class MultiClientUsageStore: ObservableObject {
     func refreshPresentation() { syncMenuItems() }
     private func syncMenuItems() {
         let visible = preferences.filter(\.showMenuBar)
-        let showClaudeQuota = defaults.bool(forKey: "multiClient.claudeQuotaMenuBar")
-        guard !visible.isEmpty || showClaudeQuota else {
+        guard !visible.isEmpty else {
             if let menuItem { NSStatusBar.system.removeStatusItem(menuItem); self.menuItem = nil }
+            ClaudeWeeklyPaceMenuBarController.shared.refresh()
             return
         }
         let item = menuItem ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -874,22 +874,9 @@ final class MultiClientUsageStore: ObservableObject {
             let text = preference.style == "compact" ? "\(preference.client.displayName.prefix(3)) \(amount)" : "\(preference.client.displayName) \(amount) Token"
             title.append(NSAttributedString(string: text, attributes: [.foregroundColor: NSColor(clientHex: preference.color)]))
         }
-        if showClaudeQuota {
-            let quotaText: String
-            if claudeQuota.state == "available", let window = claudeQuota.fiveHour ?? claudeQuota.sevenDay {
-                quotaText = "Claude " + ClientQuotaPresentation.percentNumber(100 - window.usedPercent) + "%"
-            } else { quotaText = "Claude —" }
-            let quotaTitle = NSAttributedString(string: quotaText, attributes: [.foregroundColor: NSColor(clientHex: defaults.string(forKey: "multiClient.claudeQuotaColor") ?? "#d87757")])
-            if defaults.bool(forKey: "multiClient.claudeQuotaFirst") {
-                if title.length > 0 { title.insert(NSAttributedString(string: "  ·  "), at: 0) }
-                title.insert(quotaTitle, at: 0)
-            } else {
-                if title.length > 0 { title.append(NSAttributedString(string: "  ·  ")) }
-                title.append(quotaTitle)
-            }
-        }
         item.button?.attributedTitle = title
         item.button?.toolTip = "本地已记录输入+输出 Token；不代表订阅剩余额度"
+        ClaudeWeeklyPaceMenuBarController.shared.refresh()
     }
     static func compact(_ value: Int64) -> String {
         if value >= 1_000_000 { return String(format: "%.1fM", Double(value) / 1_000_000) }

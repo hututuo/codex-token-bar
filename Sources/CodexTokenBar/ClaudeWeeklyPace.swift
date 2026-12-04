@@ -72,6 +72,64 @@ struct ClaudeWeeklyPacePlan: Equatable, Sendable {
     }
 }
 
+struct ClaudeWeeklyPaceDay: Identifiable, Equatable, Sendable {
+    let index: Int
+    let date: Date
+    let actualWindows: Double?
+    let suggestedWindows: Int
+    let isToday: Bool
+    let isResetDay: Bool
+
+    var id: Int { index }
+    var fullWindowDots: Int { actualWindows.map { max(0, Int(floor($0 + 0.000_001))) } ?? 0 }
+    var hasPartialWindowDot: Bool { actualWindows.map { $0 - floor($0 + 0.000_001) >= 0.05 } ?? false }
+
+    static func build(
+        plan: ClaudeWeeklyPacePlan,
+        history: ClientQuotaHistory?,
+        now: Date
+    ) -> [Self] {
+        let cycleStart = plan.weeklyResetsAt.addingTimeInterval(-ClaudeWeeklyPacePlan.weeklyCycleDuration)
+        let currentIndex = min(6, max(0, Int(now.timeIntervalSince(cycleStart) / 86_400)))
+        let deadline = plan.weeklyResetsAt.addingTimeInterval(-ClaudeWeeklyPacePlan.earlyFinishLeadTime)
+        let observations = (history?.samples ?? []).filter { sample in
+            sample.windowID == "7d" && sample.observedAt >= cycleStart && sample.observedAt <= now
+                && sample.resetsAt.map { abs($0.timeIntervalSince(plan.weeklyResetsAt)) <= 300 } ?? true
+        }.sorted { $0.observedAt < $1.observedAt }
+
+        func latest(at boundary: Date) -> ClientQuotaHistorySample? {
+            observations.last { $0.observedAt <= boundary }
+        }
+
+        let naturalDailyTarget = plan.requiredWindowsPerDayUntilTarget.map { Int(ceil(max(0, $0))) } ?? 0
+        let todaySuggestion = max(plan.suggestedAdditionalWindowsToday, naturalDailyTarget)
+        let futureIndices = (0..<7).filter { $0 > currentIndex
+            && cycleStart.addingTimeInterval(Double($0) * 86_400) < deadline }
+        var futureWholeWindows = Int(ceil(max(0, plan.remainingFullWindows - Double(todaySuggestion))))
+
+        return (0..<7).map { index in
+            let start = cycleStart.addingTimeInterval(Double(index) * 86_400)
+            let end = min(start.addingTimeInterval(86_400), plan.weeklyResetsAt)
+            let isToday = index == currentIndex
+            let baseline = latest(at: start)
+            let final = latest(at: min(end, now))
+            let baselineUsed = baseline?.usedPercent ?? (index == 0 ? 0 : nil)
+            let actual = if let final, let baselineUsed {
+                max(0, (final.usedPercent - baselineUsed) / plan.fullWindowPercent)
+            } else {
+                nil
+            }
+            var suggestion = isToday ? todaySuggestion : 0
+            if futureIndices.contains(index), !futureIndices.isEmpty {
+                suggestion = Int(ceil(Double(futureWholeWindows) / Double(futureIndices.filter { $0 >= index }.count)))
+                futureWholeWindows = max(0, futureWholeWindows - suggestion)
+            }
+            return Self(index: index, date: start, actualWindows: actual, suggestedWindows: suggestion,
+                isToday: isToday, isResetDay: index == 6)
+        }
+    }
+}
+
 enum ClaudeWeeklyPaceText {
     static func countdown(_ interval: TimeInterval) -> String {
         guard interval > 0 else { return "已重置" }

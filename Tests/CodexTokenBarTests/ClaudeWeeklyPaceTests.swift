@@ -64,4 +64,34 @@ final class ClaudeWeeklyPaceTests: XCTestCase {
         XCTAssertEqual(ClaudeWeeklyPaceText.countdown(23 * 3_600), "23小时")
         XCTAssertEqual(ClaudeWeeklyPaceText.countdown(0), "已重置")
     }
+
+    func testDailyProjectionSeparatesActualWindowDotsAndFutureSuggestions() throws {
+        let cycleStart = now.addingTimeInterval(-4 * 86_400)
+        let weekReset = now.addingTimeInterval(3 * 86_400)
+        let plan = try XCTUnwrap(ClaudeWeeklyPacePlan(snapshot: snapshot(weeklyUsed: 50, weeklyReset: 3 * 86_400), now: now))
+        let history = ClientQuotaHistory(client: "claudeDesktop", source: "desktop", pool: "", samples: [
+            .init(windowID: "7d", observedAt: cycleStart.addingTimeInterval(12 * 3_600), usedPercent: 18, resetsAt: weekReset),
+            .init(windowID: "7d", observedAt: cycleStart.addingTimeInterval(36 * 3_600), usedPercent: 30, resetsAt: weekReset),
+            .init(windowID: "7d", observedAt: cycleStart.addingTimeInterval(60 * 3_600), usedPercent: 42, resetsAt: weekReset),
+            .init(windowID: "7d", observedAt: now, usedPercent: 50, resetsAt: weekReset)
+        ])
+
+        let days = ClaudeWeeklyPaceDay.build(plan: plan, history: history, now: now)
+        XCTAssertEqual(days.count, 7)
+        XCTAssertEqual(try XCTUnwrap(days[0].actualWindows), 1.5, accuracy: 0.001)
+        XCTAssertEqual(days[0].fullWindowDots, 1)
+        XCTAssertTrue(days[0].hasPartialWindowDot)
+        XCTAssertEqual(try XCTUnwrap(days[1].actualWindows), 1, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(days[2].actualWindows), 1, accuracy: 0.001)
+        XCTAssertTrue(days[4].isToday)
+        XCTAssertEqual(days[4].suggestedWindows, 2)
+        XCTAssertTrue(days[6].isResetDay)
+        XCTAssertEqual(days[4...6].map(\.suggestedWindows), [2, 3, 0])
+    }
+
+    func testDailyProjectionDoesNotInventMissingHistoricalConsumption() throws {
+        let plan = try XCTUnwrap(ClaudeWeeklyPacePlan(snapshot: snapshot(), now: now))
+        let days = ClaudeWeeklyPaceDay.build(plan: plan, history: nil, now: now)
+        XCTAssertTrue(days.allSatisfy { $0.actualWindows == nil })
+    }
 }

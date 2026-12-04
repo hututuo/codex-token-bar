@@ -29,7 +29,7 @@ test("Swift bundle metadata uses the same version without building or opening th
   const folder = mkdtempSync(join(tmpdir(), "tokenbar-version-"));
   try {
     const path = join(folder, "Info.plist");
-    const env = { ...process.env }; delete env.APP_VERSION; delete env.APP_BUILD;
+    const env = { ...process.env }; delete env.APP_VERSION; delete env.APP_BUILD; delete env.APP_SOURCE_SHA;
     execFileSync("bash", [join(root, "scripts/package_app.sh"), "--write-info-plist", path], { env });
     const plist = readFileSync(path, "utf8");
     const version = JSON.parse(read("tauri-app/package.json")).version;
@@ -37,6 +37,9 @@ test("Swift bundle metadata uses the same version without building or opening th
     const build = read("scripts/package_app.sh").match(/APP_BUILD="\$\{APP_BUILD:-(\d+)\}"/)?.[1];
     assert.ok(build, "explicit monotonic macOS build is required");
     assert.equal(plist.match(/<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/)?.[1], build);
+    const sourceSha = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    assert.match(sourceSha, /^[0-9a-f]{40}$/);
+    assert.equal(plist.match(/<key>TokenBarSourceSHA<\/key>\s*<string>([^<]+)<\/string>/)?.[1], sourceSha);
     const publishedBuilds = [...read("appcast.xml").matchAll(/sparkle:version="(\d+)"/g)].map(match => Number(match[1]));
     assert.ok(Number(build) >= Math.max(0, ...publishedBuilds), "default build must not downgrade published Sparkle builds");
     assert.ok(read("scripts/build_release.sh").includes(`BUILD="\${APP_BUILD:-${build}}"`));

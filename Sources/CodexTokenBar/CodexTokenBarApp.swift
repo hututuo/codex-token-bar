@@ -117,6 +117,7 @@ final class CodexReadyApplicationRuntime {
             threadDeleteBridge.start()
             autoResumeController.start()
             MultiClientUsageStore.shared.start()
+            ClaudeWeeklyPaceMenuBarController.shared.start()
             ModelTraceController.shared.start(sourceStore: dashboardRuntime.usageStore)
             AgentSpeedReportingController.shared.start()
         }
