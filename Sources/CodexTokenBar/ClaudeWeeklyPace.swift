@@ -14,8 +14,8 @@ struct ClaudeWeeklyPacePlan: Equatable, Sendable {
     static let weeklyCycleDuration: TimeInterval = 7 * 24 * 60 * 60
     static let earlyFinishLeadTime: TimeInterval = 24 * 60 * 60
 
-    let fiveHourUsedPercent: Double
-    let fiveHourResetsAt: Date
+    /// A short window is independent of the weekly plan and may be idle.
+    let activeFiveHourWindow: ClaudeLocalQuota.Window?
     let weeklyUsedPercent: Double
     let weeklyResetsAt: Date
     let fullWindowPercent: Double
@@ -33,11 +33,10 @@ struct ClaudeWeeklyPacePlan: Equatable, Sendable {
 
     init?(snapshot: ClaudeLocalQuota, now: Date = Date(), fullWindowPercent: Double = Self.defaultFullWindowPercent) {
         guard snapshot.state == "available",
-              let fiveHour = snapshot.fiveHour, let fiveHourReset = fiveHour.resetsAt,
               let weekly = snapshot.sevenDay, let weeklyReset = weekly.resetsAt,
-              (0...100).contains(fiveHour.usedPercent), (0...100).contains(weekly.usedPercent),
+              (0...100).contains(weekly.usedPercent),
               fullWindowPercent.isFinite, (0.1...100).contains(fullWindowPercent),
-              fiveHourReset > now, weeklyReset > now else { return nil }
+              weeklyReset > now else { return nil }
 
         let remaining = max(0, 100 - weekly.usedPercent)
         let remainingWindows = remaining / fullWindowPercent
@@ -50,8 +49,12 @@ struct ClaudeWeeklyPacePlan: Equatable, Sendable {
         let gapWindows = gap / fullWindowPercent
         let tolerance = fullWindowPercent / 2
 
-        self.fiveHourUsedPercent = fiveHour.usedPercent
-        self.fiveHourResetsAt = fiveHourReset
+        if let fiveHour = snapshot.fiveHour, let reset = fiveHour.resetsAt,
+           (0...100).contains(fiveHour.usedPercent), reset > now {
+            self.activeFiveHourWindow = fiveHour
+        } else {
+            self.activeFiveHourWindow = nil
+        }
         self.weeklyUsedPercent = weekly.usedPercent
         self.weeklyResetsAt = weeklyReset
         self.fullWindowPercent = fullWindowPercent

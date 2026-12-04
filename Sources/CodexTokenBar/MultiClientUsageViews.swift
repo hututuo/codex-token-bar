@@ -250,7 +250,11 @@ struct ClaudeWeeklyPaceTextView: View {
                                                fullWindowPercent: fullWindowPercent) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(label) 周额度节奏").fontWeight(.semibold)
-                    Text("5 小时：已用 \(ClaudeWeeklyPaceText.percent(plan.fiveHourUsedPercent)) · \(ClaudeWeeklyPaceText.countdown(plan.fiveHourResetsAt.timeIntervalSince(timeline.date))) 后重置")
+                    if let window = plan.activeFiveHourWindow, let reset = window.resetsAt {
+                    Text("5 小时：已用 \(ClaudeWeeklyPaceText.percent(window.usedPercent)) · \(ClaudeWeeklyPaceText.countdown(reset.timeIntervalSince(timeline.date))) 后重置")
+                    } else {
+                        Text("当前没有进行中的 5 小时窗口")
+                    }
                     Text("本周：已用 \(ClaudeWeeklyPaceText.percent(plan.weeklyUsedPercent))，剩余 \(ClaudeWeeklyPaceText.percent(plan.remainingWeeklyPercent)) · \(ClaudeWeeklyPaceText.countdown(plan.timeUntilWeeklyReset)) 后重置")
                     Text("剩余额度约 \(plan.remainingFullWindows, specifier: "%.1f") 个满额窗口（按 \(ClaudeWeeklyPaceText.percent(plan.fullWindowPercent))/窗口）")
                     Text("提前 1 天用完：此刻目标 \(ClaudeWeeklyPaceText.percent(plan.targetWeeklyUsedPercent))，实际差 \(plan.targetGapPercent >= 0 ? "+" : "−")\(ClaudeWeeklyPaceText.percent(abs(plan.targetGapPercent)))（\(plan.targetGapFullWindows >= 0 ? "+" : "−")\(abs(plan.targetGapFullWindows), specifier: "%.1f") 窗口）")

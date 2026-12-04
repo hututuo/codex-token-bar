@@ -63,6 +63,7 @@ final class ClaudeWeeklyPaceMenuBarController: NSObject {
               let plan = ClaudeWeeklyPacePlan(snapshot: account.snapshot, now: now, fullWindowPercent: windowPercent) else {
             button.attributedTitle = Self.titleWithoutReading
             button.toolTip = "Claude 周额度节奏：等待本地额度缓存"
+            button.setAccessibilityLabel(button.toolTip)
             return
         }
 
@@ -294,21 +295,27 @@ private struct ClaudeWeeklyPaceAccountPanel: View {
 
     private var fiveHourWindow: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("当前 5 小时窗口").font(.system(size: 11)).foregroundStyle(.secondary)
-                Spacer()
-                Text("\(clockCountdown(plan.fiveHourResetsAt.timeIntervalSince(now))) 后重置")
-                    .font(.system(size: 10, weight: .medium, design: .rounded)).monospacedDigit()
-            }
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(AppTheme.insetBackground)
-                    Capsule().fill(AppTheme.accentBlue)
-                        .frame(width: proxy.size.width * CGFloat(plan.fiveHourUsedPercent / 100))
+            if let window = plan.activeFiveHourWindow, let reset = window.resetsAt {
+                HStack {
+                    Text("当前 5 小时窗口").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(clockCountdown(reset.timeIntervalSince(now))) 后重置")
+                        .font(.system(size: 10, weight: .medium, design: .rounded)).monospacedDigit()
                 }
-            }.frame(height: 8)
-            Text("已用 \(ClaudeWeeklyPaceText.percent(plan.fiveHourUsedPercent))")
-                .font(.system(size: 9)).foregroundStyle(.tertiary)
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(AppTheme.insetBackground)
+                        Capsule().fill(AppTheme.accentBlue)
+                            .frame(width: proxy.size.width * CGFloat(window.usedPercent / 100))
+                    }
+                }.frame(height: 8)
+                Text("已用 \(ClaudeWeeklyPaceText.percent(window.usedPercent))")
+                    .font(.system(size: 9)).foregroundStyle(.tertiary)
+            } else {
+                Text("当前 5 小时窗口").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("当前没有进行中的 5 小时窗口")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
         }
     }
 

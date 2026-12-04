@@ -52,11 +52,54 @@ final class ClaudeWeeklyPaceTests: XCTestCase {
         XCTAssertEqual(late.targetWeeklyUsedPercent, 100, accuracy: 0.001)
     }
 
-    func testPlanRequiresFreshUsableWindowsAndValidConfiguration() {
+    func testPlanRequiresFreshWeeklyDataAndValidConfiguration() {
         XCTAssertNil(ClaudeWeeklyPacePlan(snapshot: .missing, now: now))
         XCTAssertNil(ClaudeWeeklyPacePlan(snapshot: snapshot(weeklyReset: 0), now: now))
         XCTAssertNil(ClaudeWeeklyPacePlan(snapshot: snapshot(), now: now, fullWindowPercent: .infinity))
         XCTAssertNil(ClaudeWeeklyPacePlan(snapshot: snapshot(), now: now, fullWindowPercent: 0))
+    }
+
+    func testActiveShortWindowIsPreserved() throws {
+        let input = snapshot()
+        let plan = try XCTUnwrap(ClaudeWeeklyPacePlan(snapshot: input, now: now))
+        XCTAssertEqual(plan.activeFiveHourWindow, input.fiveHour)
+    }
+
+    func testExpiredShortWindowKeepsWeeklyPlanAndSevenDays() throws {
+        for reset in [0.0, -3_600.0] {
+            let plan = try XCTUnwrap(ClaudeWeeklyPacePlan(snapshot: snapshot(fiveReset: reset), now: now))
+            XCTAssertNil(plan.activeFiveHourWindow)
+            XCTAssertEqual(plan.weeklyUsedPercent, 50)
+            XCTAssertEqual(ClaudeWeeklyPaceDay.build(plan: plan, history: nil, now: now).count, 7)
+            XCTAssertEqual(plan.remainingFullWindows, 50.0 / 12, accuracy: 0.001)
+        }
+    }
+
+    func testMissingOrIncompleteShortWindowKeepsIdenticalWeeklyPlan() throws {
+        let input = snapshot()
+        let expected = try XCTUnwrap(ClaudeWeeklyPacePlan(snapshot: snapshot(fiveReset: 0), now: now))
+        let windows: [ClaudeLocalQuota.Window?] = [nil,
+            .init(usedPercent: 0, resetsAt: nil),
+            .init(usedPercent: .nan, resetsAt: now.addingTimeInterval(60))]
+        for window in windows {
+            let quota = ClaudeLocalQuota(state: "available", capturedAt: now,
+                fiveHour: window, sevenDay: input.sevenDay)
+            XCTAssertEqual(try XCTUnwrap(ClaudeWeeklyPacePlan(snapshot: quota, now: now)), expected)
+        }
+    }
+
+    func testMissingIncompleteOrExpiredWeeklyDataCannotBuildPlan() {
+        let input = snapshot()
+        let windows: [ClaudeLocalQuota.Window?] = [nil,
+            .init(usedPercent: 23, resetsAt: nil),
+            .init(usedPercent: 23, resetsAt: now),
+            .init(usedPercent: 23, resetsAt: now.addingTimeInterval(-60)),
+            .init(usedPercent: .nan, resetsAt: now.addingTimeInterval(60))]
+        for window in windows {
+            let quota = ClaudeLocalQuota(state: "available", capturedAt: now,
+                fiveHour: input.fiveHour, sevenDay: window)
+            XCTAssertNil(ClaudeWeeklyPacePlan(snapshot: quota, now: now))
+        }
     }
 
     func testCountdownUsesDaysAndHours() {
