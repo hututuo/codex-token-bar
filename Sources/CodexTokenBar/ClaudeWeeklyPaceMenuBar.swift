@@ -8,7 +8,7 @@ struct ClaudeWeeklyPaceAccount: Identifiable, Equatable {
 
     var id: String { client + ":" + (snapshot.source ?? "local-statusline") }
 
-    static func available(in store: MultiClientUsageStore, now: Date, fullWindowPercent: Double) -> [Self] {
+    @MainActor static func available(in store: MultiClientUsageStore, now: Date, fullWindowPercent: Double) -> [Self] {
         [
             Self(client: "claudeCode", label: "Claude Code", snapshot: store.claudeQuota),
             Self(client: "claudeDesktop", label: "Claude Desktop", snapshot: store.claudeDesktopQuota)
@@ -17,7 +17,7 @@ struct ClaudeWeeklyPaceAccount: Identifiable, Equatable {
         .sorted { ($0.snapshot.capturedAt ?? .distantPast) > ($1.snapshot.capturedAt ?? .distantPast) }
     }
 
-    func history(in store: MultiClientUsageStore) -> ClientQuotaHistory? {
+    @MainActor func history(in store: MultiClientUsageStore) -> ClientQuotaHistory? {
         let source = snapshot.source ?? "local-statusline"
         return store.quotaHistories.first {
             $0.client == client && $0.pool.isEmpty && ClientQuotaSourceIdentity.sameScope($0.source, source)
@@ -276,9 +276,9 @@ private struct ClaudeWeeklyPaceAccountPanel: View {
 
     private var metrics: some View {
         HStack(spacing: 7) {
-            metric(value: "\(plan.remainingFullWindows, specifier: "%.1f") 窗", label: "剩余周额度 · \(ClaudeWeeklyPaceText.percent(plan.remainingWeeklyPercent))")
+            metric(value: String(format: "%.1f 窗", plan.remainingFullWindows), label: "剩余周额度 · \(ClaudeWeeklyPaceText.percent(plan.remainingWeeklyPercent))")
             metric(value: ClaudeWeeklyPaceText.countdown(targetDate.timeIntervalSince(now)), label: "距目标时间")
-            metric(value: "每天 \(plan.requiredWindowsPerDayUntilTarget ?? 0, specifier: "%.1f") 个", label: "照此节奏用完")
+            metric(value: String(format: "每天 %.1f 个", plan.requiredWindowsPerDayUntilTarget ?? 0), label: "照此节奏用完")
         }
     }
 

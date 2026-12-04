@@ -94,7 +94,7 @@ struct ClaudeWeeklyPaceDay: Identifiable, Equatable, Sendable {
         let deadline = plan.weeklyResetsAt.addingTimeInterval(-ClaudeWeeklyPacePlan.earlyFinishLeadTime)
         let observations = (history?.samples ?? []).filter { sample in
             sample.windowID == "7d" && sample.observedAt >= cycleStart && sample.observedAt <= now
-                && sample.resetsAt.map { abs($0.timeIntervalSince(plan.weeklyResetsAt)) <= 300 } ?? true
+                && (sample.resetsAt.map { abs($0.timeIntervalSince(plan.weeklyResetsAt)) <= 300 } ?? true)
         }.sorted { $0.observedAt < $1.observedAt }
 
         func latest(at boundary: Date) -> ClientQuotaHistorySample? {
