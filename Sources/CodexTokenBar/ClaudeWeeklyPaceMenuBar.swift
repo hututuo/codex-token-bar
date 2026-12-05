@@ -176,9 +176,6 @@ private struct ClaudeWeeklyPaceAccountPanel: View {
     let now: Date
 
     private var targetDate: Date { plan.weeklyResetsAt.addingTimeInterval(-ClaudeWeeklyPacePlan.earlyFinishLeadTime) }
-    private var days: [ClaudeWeeklyPaceDay] {
-        ClaudeWeeklyPaceDay.build(plan: plan, history: history, now: now)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -198,81 +195,9 @@ private struct ClaudeWeeklyPaceAccountPanel: View {
         .accessibilityIdentifier("claude-weekly-pace-account-\(account.client)")
     }
 
-    private var conclusion: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Group {
-                switch plan.pace {
-                case .behind:
-                    (Text("落后 ").foregroundColor(.primary)
-                     + Text("\(abs(plan.targetGapFullWindows), specifier: "%.1f") 个窗口").foregroundColor(AppTheme.accentAmber)
-                     + Text(" · 今天再开 \(plan.suggestedAdditionalWindowsToday) 个").foregroundColor(.primary))
-                case .onTrack:
-                    (Text("正好").foregroundColor(AppTheme.accentGreen)
-                     + Text(" · 按每天 \(dailyWindowTarget) 个即可").foregroundColor(.primary))
-                case .ahead:
-                    (Text("超前 \(abs(plan.targetGapFullWindows), specifier: "%.1f") 个窗口").foregroundColor(AppTheme.accentGreen)
-                     + Text(" · 按每天 \(dailyWindowTarget) 个即可").foregroundColor(.primary))
-                }
-            }
-            .font(.system(size: 17, weight: .semibold))
-            .fixedSize(horizontal: false, vertical: true)
-            Text("目标：\(targetDate.formatted(.dateTime.weekday(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute())) 前用完（比重置提前 1 天）")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
-        }
-    }
+    private var conclusion: some View { ClaudeWeeklyPaceHeadline(plan: plan, now: now) }
 
-    private var dailyWindowTarget: Int {
-        Int(ceil(max(0, plan.requiredWindowsPerDayUntilTarget ?? 0)))
-    }
-
-    private var dailyDots: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("本周每天开了几个窗口").font(.system(size: 11)).foregroundStyle(.secondary)
-            HStack(spacing: 3) {
-                ForEach(days) { day in
-                    VStack(spacing: 5) {
-                        Text(day.isResetDay ? "重置" : day.isToday ? "今天" : weekday(day.date))
-                            .font(.system(size: 9, weight: day.isToday ? .semibold : .regular))
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .foregroundStyle(day.isToday ? AppTheme.textPrimary : .secondary)
-                        HStack(spacing: 2) {
-                            actualDots(for: day)
-                        }.frame(height: 10)
-                        HStack(spacing: 2) {
-                            suggestedDots(for: day)
-                        }.frame(height: 10)
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 5)
-                    .background(day.isToday ? AppTheme.selectedControlBackground : .clear,
-                                in: RoundedRectangle(cornerRadius: 6))
-                    .overlay {
-                        if day.isToday {
-                            RoundedRectangle(cornerRadius: 6).stroke(AppTheme.borderStrong, lineWidth: 1)
-                        }
-                    }
-                }
-            }
-            HStack(spacing: 10) {
-                Label("实心=已用窗口", systemImage: "circle.fill").foregroundStyle(AppTheme.accentGreen)
-                Label("虚线=建议", systemImage: "circle.dashed").foregroundStyle(AppTheme.accentAmber)
-            }.font(.system(size: 9)).foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder private func actualDots(for day: ClaudeWeeklyPaceDay) -> some View {
-        let full = min(day.fullWindowDots, 5)
-        ForEach(0..<full, id: \.self) { _ in Circle().fill(AppTheme.accentGreen).frame(width: 8, height: 8) }
-        if day.hasPartialWindowDot { HalfWindowDot().frame(width: 8, height: 8) }
-        if day.fullWindowDots > full { Text("+\(day.fullWindowDots - full)").font(.system(size: 7)) }
-        if day.actualWindows == nil { Circle().stroke(AppTheme.borderStrong, lineWidth: 1).frame(width: 8, height: 8) }
-    }
-
-    @ViewBuilder private func suggestedDots(for day: ClaudeWeeklyPaceDay) -> some View {
-        let shown = min(day.suggestedWindows, 5)
-        ForEach(0..<shown, id: \.self) { _ in Circle().strokeBorder(AppTheme.accentAmber, style: StrokeStyle(lineWidth: 1, dash: [2, 1]))
-            .foregroundStyle(AppTheme.accentAmber).frame(width: 8, height: 8) }
-        if day.suggestedWindows > shown { Text("+\(day.suggestedWindows - shown)").font(.system(size: 7)).foregroundStyle(AppTheme.accentAmber) }
-    }
+    private var dailyDots: some View { ClaudeWeeklyPaceDailyDots(plan: plan, history: history, now: now) }
 
     private var metrics: some View {
         HStack(spacing: 7) {
@@ -317,12 +242,6 @@ private struct ClaudeWeeklyPaceAccountPanel: View {
                     .font(.system(size: 10)).foregroundStyle(.secondary)
             }
         }
-    }
-
-    private func weekday(_ date: Date) -> String {
-        let weekday = Calendar.current.component(.weekday, from: date)
-        let symbols = Calendar.current.shortWeekdaySymbols
-        return symbols.indices.contains(weekday - 1) ? symbols[weekday - 1] : "—"
     }
 
     private func clockCountdown(_ interval: TimeInterval) -> String {
@@ -407,4 +326,64 @@ private struct HalfWindowDot: View {
                 .clipShape(Circle())
         }
     }
+}
+
+/// Shared by the menu extra and both client panels.
+struct ClaudeWeeklyPaceDailyDots: View {
+    let plan: ClaudeWeeklyPacePlan
+    let history: ClientQuotaHistory?
+    let now: Date
+    private var days: [ClaudeWeeklyPaceDay] { ClaudeWeeklyPaceDay.build(plan: plan, history: history, now: now) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("7 个自然日 · 每日已记录用量").font(.system(size: 11)).foregroundStyle(.secondary)
+            HStack(spacing: 3) {
+                ForEach(days) { day in
+                    VStack(spacing: 5) {
+                        Text(day.isToday ? "今天" : day.date.formatted(.dateTime.weekday(.abbreviated)) + (day.isResetDay ? "·重置" : ""))
+                            .font(.system(size: 9, weight: day.isToday ? .semibold : .regular))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundStyle(day.isToday ? AppTheme.textPrimary : .secondary)
+                        Text(day.date.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))
+                            .font(.system(size: 9)).foregroundStyle(.secondary)
+                        HStack(spacing: 2) {
+                            actualDots(for: day)
+                        }.frame(height: 10)
+                        HStack(spacing: 2) {
+                            suggestedDots(for: day)
+                        }.frame(height: 10)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 5)
+                    .background(day.isToday ? AppTheme.selectedControlBackground : .clear,
+                                in: RoundedRectangle(cornerRadius: 6))
+                    .overlay {
+                        if day.isToday {
+                            RoundedRectangle(cornerRadius: 6).stroke(AppTheme.borderStrong, lineWidth: 1)
+                        }
+                    }
+                }
+            }
+            HStack(spacing: 10) {
+                Label("实心=已用窗口", systemImage: "circle.fill").foregroundStyle(AppTheme.accentGreen)
+                Label("空心=建议", systemImage: "circle.dashed").foregroundStyle(AppTheme.accentAmber)
+            }.font(.system(size: 9)).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private func actualDots(for day: ClaudeWeeklyPaceDay) -> some View {
+        let full = min(day.fullWindowDots, 5)
+        ForEach(0..<full, id: \.self) { _ in Circle().fill(AppTheme.accentGreen).frame(width: 8, height: 8) }
+        if day.hasPartialWindowDot { HalfWindowDot().frame(width: 8, height: 8) }
+        if day.fullWindowDots > full { Text("+\(day.fullWindowDots - full)").font(.system(size: 7)) }
+        if day.actualWindows == nil { Text(day.date > now ? "—" : "无记录").font(.system(size: 8)).foregroundStyle(.tertiary) }
+        if day.actualWindows == 0 { Text("0").font(.system(size: 8)).foregroundStyle(.secondary) }
+    }
+
+    @ViewBuilder private func suggestedDots(for day: ClaudeWeeklyPaceDay) -> some View {
+        let shown = min(day.suggestedWindows, 5)
+        ForEach(0..<shown, id: \.self) { _ in Circle().strokeBorder(AppTheme.accentAmber, style: StrokeStyle(lineWidth: 1, dash: [2, 1]))
+            .foregroundStyle(AppTheme.accentAmber).frame(width: 8, height: 8) }
+        if day.suggestedWindows > shown { Text("+\(day.suggestedWindows - shown)").font(.system(size: 7)).foregroundStyle(AppTheme.accentAmber) }
+    }
+
 }

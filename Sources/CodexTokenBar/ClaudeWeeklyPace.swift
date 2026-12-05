@@ -87,49 +87,58 @@ struct ClaudeWeeklyPaceDay: Identifiable, Equatable, Sendable {
     var fullWindowDots: Int { actualWindows.map { max(0, Int(floor($0 + 0.000_001))) } ?? 0 }
     var hasPartialWindowDot: Bool { actualWindows.map { $0 - floor($0 + 0.000_001) >= 0.05 } ?? false }
 
+    /// Keep today visible in seven calendar columns. A rolling quota can
+    /// touch eight dates; the first partial date leaves after that date ends.
     static func build(
         plan: ClaudeWeeklyPacePlan,
         history: ClientQuotaHistory?,
-        now: Date
+        now: Date,
+        calendar: Calendar = .current
     ) -> [Self] {
         let cycleStart = plan.weeklyResetsAt.addingTimeInterval(-ClaudeWeeklyPacePlan.weeklyCycleDuration)
-        let currentIndex = min(6, max(0, Int(now.timeIntervalSince(cycleStart) / 86_400)))
+        let lastDay = calendar.startOfDay(for: plan.weeklyResetsAt.addingTimeInterval(-0.001))
+        let firstDay = min(calendar.startOfDay(for: now), calendar.date(byAdding: .day, value: -6, to: lastDay)!)
         let deadline = plan.weeklyResetsAt.addingTimeInterval(-ClaudeWeeklyPacePlan.earlyFinishLeadTime)
         let observations = (history?.samples ?? []).filter { sample in
             sample.windowID == "7d" && sample.observedAt >= cycleStart && sample.observedAt <= now
+                && sample.usedPercent.isFinite && (0...100).contains(sample.usedPercent)
                 && (sample.resetsAt.map { abs($0.timeIntervalSince(plan.weeklyResetsAt)) <= 300 } ?? true)
         }.sorted { $0.observedAt < $1.observedAt }
 
-        func latest(at boundary: Date) -> ClientQuotaHistorySample? {
-            observations.last { $0.observedAt <= boundary }
-        }
-
-        let todaySuggestion = plan.suggestedAdditionalWindowsToday
-        let futureIndices = (0..<7).filter { $0 > currentIndex
-            && cycleStart.addingTimeInterval(Double($0) * 86_400) < deadline }
-        var futureWholeWindows = Int(ceil(max(0, plan.remainingFullWindows - Double(todaySuggestion))))
-
-        return (0..<7).map { (index: Int) -> Self in
-            let start = cycleStart.addingTimeInterval(Double(index) * 86_400)
-            let end = min(start.addingTimeInterval(86_400), plan.weeklyResetsAt)
-            let isToday = index == currentIndex
-            let baseline = latest(at: start)
-            let final = latest(at: min(end, now))
-            let baselineUsed: Double? = baseline?.usedPercent ?? (index == 0 ? 0 : nil)
-            let actual: Double? = if let final, let baselineUsed {
-                max(0, (final.usedPercent - baselineUsed) / plan.fullWindowPercent)
+        var scheduledEquivalent = 0.0
+        var scheduledWhole = 0
+        return (0..<7).map { index in
+            let date = calendar.date(byAdding: .day, value: index, to: firstDay)!
+            let start = max(date, cycleStart)
+            let end = min(calendar.date(byAdding: .day, value: 1, to: date)!, plan.weeklyResetsAt)
+            let isToday = calendar.isDate(date, inSameDayAs: now)
+            let samples = observations.filter { $0.observedAt >= start && $0.observedAt < end }
+            // Never carry a stale value across unobserved days and call the gap zero.
+            // With sparse history, show only the increase actually observed that day.
+            let previous = observations.last { $0.observedAt < start && start.timeIntervalSince($0.observedAt) <= 1200 }
+            let baseline = previous?.usedPercent ?? (start == cycleStart ? 0 : samples.first?.usedPercent)
+            let actual: Double?
+            if let last = samples.last, let baseline,
+               samples.count >= 2 || previous != nil || start == cycleStart {
+                actual = max(0, last.usedPercent - baseline) / plan.fullWindowPercent
             } else {
-                nil
+                actual = nil
             }
-            var suggestion = isToday ? todaySuggestion : 0
-            if futureIndices.contains(index), !futureIndices.isEmpty {
-                suggestion = Int(ceil(Double(futureWholeWindows) / Double(futureIndices.filter { $0 >= index }.count)))
-                futureWholeWindows = max(0, futureWholeWindows - suggestion)
+            let available = max(0, min(end, deadline).timeIntervalSince(max(start, now)))
+            let suggestion: Int
+            if let perDay = plan.requiredWindowsPerDayUntilTarget {
+                scheduledEquivalent += perDay * available / 86400
+                let total = Int(ceil(min(plan.remainingFullWindows, scheduledEquivalent) - 0.000_001))
+                suggestion = max(0, total - scheduledWhole)
+                scheduledWhole = total
+            } else {
+                suggestion = isToday ? plan.roundedRemainingFullWindows : 0
             }
-            return Self(index: index, date: start, actualWindows: actual, suggestedWindows: suggestion,
-                isToday: isToday, isResetDay: index == 6)
+            return Self(index: index, date: date, actualWindows: actual,
+                suggestedWindows: suggestion, isToday: isToday, isResetDay: calendar.isDate(date, inSameDayAs: lastDay))
         }
     }
+
 }
 
 enum ClaudeWeeklyPaceText {
@@ -139,6 +148,14 @@ enum ClaudeWeeklyPaceText {
         let days = totalHours / 24
         let hours = totalHours % 24
         return days > 0 ? "\(days)天\(hours)小时" : "\(hours)小时"
+    }
+
+    static func reset(_ date: Date, now: Date, timeZone: TimeZone = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "EEE HH:mm"
+        return "\(formatter.string(from: date)) 重置（还剩 \(countdown(date.timeIntervalSince(now)))）"
     }
 
     static func percent(_ value: Double) -> String {

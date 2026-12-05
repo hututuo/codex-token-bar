@@ -103,7 +103,7 @@ struct ClientQuotaRings: View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(["claudeCode", "claudeDesktop"].filter { client in items.contains(where: { $0.client == client }) }, id: \.self) { client in
                 let isDesktop = client == "claudeDesktop"
-                ClaudeWeeklyPaceTextView(label: isDesktop ? "Claude Desktop" : "Claude Code",
+                ClaudeWeeklyPacePanelView(label: isDesktop ? "Claude Desktop" : "Claude Code",
                     snapshot: isDesktop ? clients.claudeDesktopQuota : clients.claudeQuota,
                     fullWindowPercent: claudeFullWindowPercent)
                     .padding(.bottom, 2)

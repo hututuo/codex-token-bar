@@ -122,7 +122,11 @@ final class MultiClientQuotaAutodiscoveryTests: XCTestCase {
         XCTAssertEqual(store.claudeQuota.state, "missing")
         XCTAssertEqual(store.quotaReading(.claudeDesktop).windows.first?.usedPercent, 13)
         XCTAssertTrue(store.quotaReading(.claudeCode).windows.isEmpty)
-        XCTAssertTrue(store.displayClientIDs.contains("claudeDesktop")); XCTAssertFalse(store.displayClientIDs.contains("claudeCode"))
+        XCTAssertTrue(store.displayClientIDs.contains("claudeDesktop"))
+        // refresh() also discovers locally installed clients. Missing CLI quota
+        // must not hide an installed CLI, or depend on the test host lacking it.
+        XCTAssertEqual(store.displayClientIDs.contains("claudeCode"),
+            store.detections.contains { $0.client == .claudeCode })
         XCTAssertFalse(store.preferences.contains { $0.enabled }); XCTAssertEqual(calls.read(), 1)
         XCTAssertFalse(store.diagnostics.isEmpty)
     }

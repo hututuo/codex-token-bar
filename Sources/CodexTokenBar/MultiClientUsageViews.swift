@@ -225,53 +225,66 @@ struct ClaudeLocalQuotaReadings: View {
         VStack(alignment: compact ? .center : .leading, spacing: 4) {
             Text("Claude CLI 额度").font(compact ? .system(size: 9) : .headline)
             ClientQuotaReadingView(reading: ClaudeCapturedQuotaProvider(snapshot: store.claudeQuota).reading(), compact: compact)
-            ClaudeWeeklyPaceTextView(label: "Claude Code", snapshot: store.claudeQuota, fullWindowPercent: fullWindowPercent)
+            ClaudeWeeklyPacePanelView(label: "Claude Code", snapshot: store.claudeQuota, fullWindowPercent: fullWindowPercent)
             if store.claudeDesktopQuota.state == "available" {
                 Divider().padding(.vertical, 3)
                 Text("Claude Desktop 额度").font(compact ? .system(size: 9) : .headline)
                 ClientQuotaReadingView(reading: ClaudeCapturedQuotaProvider(snapshot: store.claudeDesktopQuota, client: .claudeDesktop).reading(), compact: compact)
-                ClaudeWeeklyPaceTextView(label: "Claude Desktop", snapshot: store.claudeDesktopQuota, fullWindowPercent: fullWindowPercent)
+                ClaudeWeeklyPacePanelView(label: "Claude Desktop", snapshot: store.claudeDesktopQuota, fullWindowPercent: fullWindowPercent)
             }
             if !compact { Text("额度仅从本地读取").font(.caption).foregroundStyle(.secondary) }
         }
     }
 }
 
-/// A compact text-only weekly pacing readout. It consumes the same local quota
-/// snapshot as the existing Claude view and does not initiate network access.
-struct ClaudeWeeklyPaceTextView: View {
+/// Shared graphical readout for the integrated panel and local quota panel.
+struct ClaudeWeeklyPacePanelView: View {
     let label: String
     let snapshot: ClaudeLocalQuota
     let fullWindowPercent: Double
+    @ObservedObject private var store = MultiClientUsageStore.shared
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
             if let plan = ClaudeWeeklyPacePlan(snapshot: snapshot, now: timeline.date,
                                                fullWindowPercent: fullWindowPercent) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(label) 周额度节奏").fontWeight(.semibold)
-                    if let window = plan.activeFiveHourWindow, let reset = window.resetsAt {
-                    Text("5 小时：已用 \(ClaudeWeeklyPaceText.percent(window.usedPercent)) · \(ClaudeWeeklyPaceText.countdown(reset.timeIntervalSince(timeline.date))) 后重置")
-                    } else {
-                        Text("当前没有进行中的 5 小时窗口")
-                    }
-                    Text("本周：已用 \(ClaudeWeeklyPaceText.percent(plan.weeklyUsedPercent))，剩余 \(ClaudeWeeklyPaceText.percent(plan.remainingWeeklyPercent)) · \(ClaudeWeeklyPaceText.countdown(plan.timeUntilWeeklyReset)) 后重置")
-                    Text("剩余额度约 \(plan.remainingFullWindows, specifier: "%.1f") 个满额窗口（按 \(ClaudeWeeklyPaceText.percent(plan.fullWindowPercent))/窗口）")
-                    Text("提前 1 天用完：此刻目标 \(ClaudeWeeklyPaceText.percent(plan.targetWeeklyUsedPercent))，实际差 \(plan.targetGapPercent >= 0 ? "+" : "−")\(ClaudeWeeklyPaceText.percent(abs(plan.targetGapPercent)))（\(plan.targetGapFullWindows >= 0 ? "+" : "−")\(abs(plan.targetGapFullWindows), specifier: "%.1f") 窗口）")
-                    Text("进度\(ClaudeWeeklyPaceText.paceLabel(plan.pace)) · 今天建议再开 \(plan.suggestedAdditionalWindowsToday) 个窗口")
-                    if let perDay = plan.requiredWindowsPerDayUntilTarget {
-                        Text("到目标日平均每天约 \(perDay, specifier: "%.1f") 个窗口")
-                    }
+                let account = ClaudeWeeklyPaceAccount(client: label == "Claude Desktop" ? "claudeDesktop" : "claudeCode",
+                    label: label, snapshot: snapshot)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(label).font(.caption).foregroundStyle(.secondary)
+                    ClaudeWeeklyPaceHeadline(plan: plan, now: timeline.date)
+                    ClaudeWeeklyPaceDailyDots(plan: plan, history: account.history(in: store), now: timeline.date)
                 }
-                .font(.caption)
-                .foregroundStyle(plan.pace == .behind ? Color.orange : Color.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppTheme.panelBackgroundAlt, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityIdentifier("claude-weekly-pace")
             } else {
                 Text("\(label)：等待包含重置时间的本地用量")
                     .font(.caption).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("claude-weekly-pace-unavailable")
             }
+        }
+    }
+}
+
+struct ClaudeWeeklyPaceHeadline: View {
+    let plan: ClaudeWeeklyPacePlan
+    let now: Date
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if let perDay = plan.requiredWindowsPerDayUntilTarget {
+                Text("每天需 \(perDay, specifier: "%.1f") 个窗口")
+                    .font(.system(size: 24, weight: .bold, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(perDay > 2 ? AppTheme.accentAmber : AppTheme.accentGreen)
+                Text(perDay > 2 ? "按日常每天 2 个窗口，还需加快才能提前 1 天用完" : "按日常每天 2 个窗口，可提前 1 天用完")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            } else {
+                Text(plan.remainingFullWindows > 0 ? "提前用完的目标时间已到" : "本周额度已用完")
+                    .font(.system(size: 20, weight: .bold))
+            }
+            Text("剩余约 \(plan.remainingFullWindows, specifier: "%.1f") 窗 · \(ClaudeWeeklyPaceText.reset(plan.weeklyResetsAt, now: now))")
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

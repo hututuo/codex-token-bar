@@ -1,0 +1,25 @@
+{
+  "app_name": "Codex Token Bar",
+  "capture_id": "capture_bbf665fcf1d84894b897f5596353bd2d_000000000000012e",
+  "element_count": 0,
+  "elements_complete": false,
+  "pid": 91992,
+  "returned_element_count": 0,
+  "screenshot_frame_valid": true,
+  "screenshot_height": 809,
+  "screenshot_mime_type": "image/png",
+  "screenshot_scale": 2.0,
+  "screenshot_width": 1366,
+  "snapshot_id": "s000002ee",
+  "total_element_count": 0,
+  "tree_format": "markdown",
+  "tree_markdown": "",
+  "window_bounds": {
+    "height": 895.0,
+    "width": 1512.0,
+    "x": 0.0,
+    "y": 33.0
+  },
+  "window_id": 40598,
+  "window_title": "Codex Token Bar"
+}
