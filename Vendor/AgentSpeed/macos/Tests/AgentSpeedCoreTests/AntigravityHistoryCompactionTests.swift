@@ -113,7 +113,7 @@ struct AntigravityHistoryCompactionTests {
         // No batch / unsupported data must leave the summary and replay requirement intact.
         file.parser.consume(.antigravity(nil), deduper: &deduper) { _ in }
         file.parser.consume(.antigravity(AntigravityBatch(unsupported: true)), deduper: &deduper) { _ in }
-        #expect(file.state == summary && file.parser.isHistoryCompacted)
+        #expect(file.state == summary && file.parser.isHistoryCompacted && file.isUnsupported)
         try writer.close()
 
         // Replacing the inode is still a real reset, not a replay of previous ownership.
@@ -156,7 +156,8 @@ struct AntigravityHistoryCompactionTests {
         #expect(jobs.count == 1)
         session.completeWholeFileRead(try #require(jobs.first).perform())
         #expect(Set(session.responses.map(\.key)) == ["old", "new"])
-        let (_, events) = session.advance(nowMs: t0 + 60_000, todayStartMs: t0, emitsEvents: true)
+        let (output, events) = session.advance(nowMs: t0 + 60_000, todayStartMs: t0, emitsEvents: true)
+        #expect(output.today.output == 50, "replay replaces prior contributions without billing them twice")
         #expect(events.count == 1, "only the newly appended response completes")
         try writer.close()
     }

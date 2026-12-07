@@ -743,7 +743,12 @@ final class TranscriptSession {
         if result.didReset { file.resetParser() }
         var upserts: [ResponseUpsert] = []
         file.parser.consume(.antigravity(batch), deduper: &deduper) { upserts.append($0) }
-        if file.parser.isHistoryCompacted { file.reader.prepareDatabaseHistoryReplay(); file.isDirty = true }
+        if file.parser.isHistoryCompacted {
+            file.reader.prepareDatabaseHistoryReplay()
+            // Retry transient failures. Unsupported/empty stores wait for an actual
+            // modification instead of replaying the same database every second.
+            file.isDirty = result.failed
+        }
         let project = projectName(of: file)
         for upsert in upserts { deliver(upsert, project: project, live: live, observation: readObservation, file: file) }
         finishRead(of: file, result: result)
@@ -768,7 +773,10 @@ final class TranscriptSession {
         if result.read.didReset { file.resetParser() }
         var upserts: [ResponseUpsert] = []
         file.parser.consume(result.lines, deduper: &deduper) { upserts.append($0) }
-        if file.parser.isHistoryCompacted { file.reader.prepareDatabaseHistoryReplay(); file.isDirty = true }
+        if file.parser.isHistoryCompacted {
+            file.reader.prepareDatabaseHistoryReplay()
+            file.isDirty = result.read.failed
+        }
         let project = projectName(of: file)
         for upsert in upserts { deliver(upsert, project: project, live: true, observation: readObservation, file: file) }
         finishRead(of: file, result: result.read)

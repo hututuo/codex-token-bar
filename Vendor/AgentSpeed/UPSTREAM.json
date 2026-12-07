@@ -10,7 +10,7 @@
     },
     "macos/Tests/AgentSpeedCoreTests/AntigravityHistoryCompactionTests.swift": {
       "reason": "Verify idle parser memory release, value copies, FIFO-evicted/foreign ownership, no duplicate completion, late model backfill, open/dirty/in-flight guards, inode replacement and off-queue session restoration.",
-      "sha256": "0be7241a2908af4e79978c458290e498889838b87b7c0dbe72e532f9d7c9b53e"
+      "sha256": "4d590d2091256033ba18ac4f189ffe38c9b5e12a836bbdd1128310580a9e348e"
     },
     "macos/Tests/AgentSpeedCoreTests/ClaudeRecordBoundaryTests.swift": {
       "reason": "Token Bar anonymous large-record boundary regressions through FileTailer, ClaudeLineExtractor and ClaudeParser; verify cross-chunk and partial-append usage, successor records and replay without changing production limits.",
@@ -618,7 +618,7 @@
     },
     "macos/Sources/AgentSpeedCore/Antigravity/AntigravityParser.swift": {
       "reason": "Release idle terminal Antigravity parser dictionaries after five quiet minutes; retain exact compact response ownership and replay complete changed databases off the live queue without reclaiming old Deduper keys or completing responses twice. Preserve summaries, late model backfill, failure retries and inode replacement semantics.",
-      "sha256": "1c1123cb04a8456dadc830e69e39a8eb671a8cfb7977c32598bc96e31682670f"
+      "sha256": "93cf71ee9e52949dd736dfc44abc7fad5518e84d00bd4c9cbec64ecdd9723e92"
     },
     "macos/Sources/AgentSpeedCore/Antigravity/AntigravityReader.swift": {
       "reason": "Treat only zero-byte regular Antigravity main files without a WAL path as retryable empty placeholders; preserve actual WAL reads and retry after initialization. Align Windows explicit-parent expansion and ACP defaults with the native ledger. Release idle terminal Antigravity parser dictionaries after five quiet minutes; retain exact compact response ownership and replay complete changed databases off the live queue without reclaiming old Deduper keys or completing responses twice. Preserve summaries, late model backfill, failure retries and inode replacement semantics.",
@@ -710,7 +710,7 @@
     },
     "macos/Sources/AgentSpeedCore/Monitor/TranscriptSession.swift": {
       "reason": "Capture and merge local log/poll read observations through transcript, database, and whole-file reads; keep provider event timing distinct. Preserve shared positioned IO and source-read provenance; backport c668286 bounded quiet-file rediscovery (24h hot set and one sixth older files each round). Use the fresh TrackedFile state projection without copying its full parser for snapshot counts and warnings. Maintain session count, malformed and unsupported totals alongside successful parser updates; rebuild date-sensitive counts on local day changes. Read per-client Claude root sets once with overlapping-root ownership, filter excluded copies before shared dedupe, and bound startup decode output to ordered 16-file/64-MiB windows while preserving read offsets and ownership order. Apply the existing idle/open connection cap between database startup decode windows so consumed WAL readers do not accumulate across the entire backlog. Give source-root lookup a distinct argument label to preserve existing family-root enum inference. Keep Claude root ownership independent of enablement, including disabled nested selections; only enabled roots are read or watched and disabled source paths remain hidden. Forward the immutable parser revision directly to the engine without copying its response payload. Release idle terminal Antigravity parser dictionaries after five quiet minutes; retain exact compact response ownership and replay complete changed databases off the live queue without reclaiming old Deduper keys or completing responses twice. Preserve summaries, late model backfill, failure retries and inode replacement semantics.",
-      "sha256": "88e4c413d7a123c3f64523bbcddec1ebdbe97e0aa120dbec0394970700c82f0f"
+      "sha256": "3a6cb2164782f91388649dced7ada3ff561ec0f434225da1bdd15a0d9694cad3"
     },
     "macos/Sources/AgentSpeedCore/Parsing/ClaudeLine.swift": {
       "reason": "Recognize explicit Claude API/stream errors as local display-stop metadata and backport upstream b89d983 toolEndsTurn extraction. Extract bounded local-only Claude task labels from agentName, title/customTitle, summary or first direct user text; do not retain full text or change token accounting.",

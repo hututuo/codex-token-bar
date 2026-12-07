@@ -97,6 +97,7 @@ struct AntigravityParser: Sendable {
     mutating func consume(_ batch: AntigravityBatch, deduper: inout Deduper, emit: (ResponseUpsert) -> Void) {
         // A failed/unsupported replay must retain the summary and checkpoint for a retry.
         if isCompacted {
+            isUnsupported = batch.unsupported
             guard !batch.unsupported, !batch.steps.isEmpty else { return }
             let checkpoint = replayCheckpoint
             self = Self(agentId: agentId, fileID: fileID)
