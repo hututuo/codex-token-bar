@@ -150,7 +150,9 @@ struct AntigravityHistoryCompactionTests {
         #expect(session.openDatabaseCount == 0)
         var jobs: [WholeFileRead] = []
         session.wholeFileReads = { jobs.append($0) }
-        let canonical = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        let resolved = try #require(realpath(path, nil))
+        let canonical = String(cString: resolved)
+        free(resolved)
         #expect(!session.handleChanges(atCanonicalPaths: [canonical]))
         #expect(jobs.isEmpty)
         try writer.step(1, type: AntigravityStep.plannerResponse, status: 3,
