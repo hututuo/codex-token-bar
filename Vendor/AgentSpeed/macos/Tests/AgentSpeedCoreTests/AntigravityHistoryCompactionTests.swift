@@ -33,10 +33,12 @@ struct AntigravityHistoryCompactionTests {
         #expect(parser.state.malformedLines == 1)
         let summary = parser.state
         let copy = parser
-        #expect(parser.compactIdleDatabaseHistory())
+        let firstCompaction = parser.compactIdleDatabaseHistory()
+        #expect(firstCompaction)
         #expect(parser.state == summary && parser.retainedDatabaseHistoryEntryCount == 0)
         #expect(copy.retainedDatabaseHistoryEntryCount > 0, "value copies remain independent")
-        #expect(!parser.compactIdleDatabaseHistory(), "compaction is idempotent")
+        let secondCompaction = parser.compactIdleDatabaseHistory()
+        #expect(!secondCompaction, "compaction is idempotent")
         reader.prepareDatabaseHistoryReplay()
         #expect(reader.readsWholeFile && !reader.hasOpenConnection)
 
@@ -66,7 +68,8 @@ struct AntigravityHistoryCompactionTests {
         read()
         #expect(upserts.count == 1 && upserts[0].isCompletion && upserts[0].record.key == "new")
         #expect(upserts[0].record.model == "gemini-3.1-pro")
-        #expect(parser.compactIdleDatabaseHistory())
+        let reCompacted = parser.compactIdleDatabaseHistory()
+        #expect(reCompacted)
         reader.prepareDatabaseHistoryReplay()
         upserts = []
         read()

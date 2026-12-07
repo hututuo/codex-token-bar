@@ -10,7 +10,7 @@
     },
     "macos/Tests/AgentSpeedCoreTests/AntigravityHistoryCompactionTests.swift": {
       "reason": "Verify idle parser memory release, value copies, FIFO-evicted/foreign ownership, no duplicate completion, late model backfill, open/dirty/in-flight guards, inode replacement and off-queue session restoration.",
-      "sha256": "4d590d2091256033ba18ac4f189ffe38c9b5e12a836bbdd1128310580a9e348e"
+      "sha256": "3da821ba9c7354e5496873b79308123153c943b774212d6afaff08daf9f4e5c2"
     },
     "macos/Tests/AgentSpeedCoreTests/ClaudeRecordBoundaryTests.swift": {
       "reason": "Token Bar anonymous large-record boundary regressions through FileTailer, ClaudeLineExtractor and ClaudeParser; verify cross-chunk and partial-append usage, successor records and replay without changing production limits.",
