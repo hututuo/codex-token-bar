@@ -487,6 +487,7 @@ struct DashboardView: View {
             showingSharedAccountAttributionDetails = false
         }
         .onDisappear {
+            clientProjectionCache.clear()
             usageChartConsumerActive = false
             quotaHistoryStore.setProjectionDemand(nil, consumer: runtimeConsumerID)
             clients.setQuotaHistoryDemand(nil, consumer: runtimeConsumerID)

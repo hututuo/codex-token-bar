@@ -241,12 +241,14 @@ enum ClientPreviewMode {
 final class ClientDashboardProjectionCache {
     private var key = ""
     private var cached: [String: DashboardSnapshot] = [:]
+    func clear() { cached = [:]; key = "" }
     func value(codex: DashboardSnapshot, clients: MultiClientUsageStore, allowed: Set<String>) -> DashboardSnapshot {
         guard allowed != ["codex"] else { return codex }
         let scope = allowed.sorted().joined(separator: ",")
         let nextKey = String(codex.generatedAt.timeIntervalSince1970)
             + "|" + String(codex.exactGeneration ?? 0) + "|" + String(clients.updatedAt?.timeIntervalSince1970 ?? 0)
-            + "|" + String(clients.usageChartRevision)
+            + "|" + String(clients.usageChartRevision) + "|" + codex.coverageKind.rawValue
+            + "|" + String(codex.preciseTimeSeriesGeneratedAt?.timeIntervalSince1970 ?? 0)
         if nextKey != key { cached.removeAll(); key = nextKey }
         if let value = cached[scope] { return value }
         let result = ClientDashboardProjection.snapshot(codex: codex, rows: clients.summaries,

@@ -20,6 +20,17 @@ struct AntigravityReader: Sendable {
 
     var hasOpenConnection: Bool { database != nil }
 
+    /// An idle phase can still have an older open row; keep its incremental parser alive.
+    var canCompactHistory: Bool { !defersFirstRead && cursors != .complete && openSteps.isEmpty }
+
+    mutating func prepareHistoryReplay() {
+        database = nil
+        cursors = .complete
+        openSteps = []
+        defersFirstRead = true
+        // Retain identity so replacement still resets the parser/ownership checkpoint.
+    }
+
     mutating func closeConnection() {
         database = nil
     }

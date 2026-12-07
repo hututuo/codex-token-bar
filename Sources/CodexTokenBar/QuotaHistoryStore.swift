@@ -1178,7 +1178,8 @@ final class QuotaHistoryDatabase: @unchecked Sendable {
             return nil
         }
 
-        return (0..<count).map { index -> QuotaHistoryRecentBucket in
+        var builder = QuotaHistoryBucketBuilder()
+        for index in 0..<count {
             let binStart = start.addingTimeInterval(Double(index) * interval)
             let end = binStart.addingTimeInterval(interval)
             // Calendar subtraction followed by floating-point interval
@@ -1202,9 +1203,16 @@ final class QuotaHistoryDatabase: @unchecked Sendable {
                 rejected: \.sevenRejected, through: inclusiveUpperBound)
             let observations = rows[firstUnreadRowIndex..<rowIndex].drop { $0.createdAt < binStart }
 
-            return QuotaHistoryRecentBucket(
+            let fiveStart = builder.five.count, sevenStart = builder.seven.count
+            for row in observations {
+                if let observation = quotaObservation(from: row, remaining: \.fiveHourRemainingPercent,
+                    resetsAt: \.fiveHourResetsAt, cycleID: \.fiveHourCycleID) { builder.five.append(observation) }
+                if let observation = quotaObservation(from: row, remaining: \.sevenDayRemainingPercent,
+                    resetsAt: \.sevenDayResetsAt, cycleID: \.sevenDayCycleID) { builder.seven.append(observation) }
+            }
+            builder.append(
                 start: binStart,
-                fiveHourRemainingPercent: quotaRemaining(
+                fiveValue: quotaRemaining(
                     from: latestFive,
                     to: nextFive,
                     previousBoundary: binStart,
@@ -1215,7 +1223,7 @@ final class QuotaHistoryDatabase: @unchecked Sendable {
                     bridgeEnd: \.fiveBridgeEnd,
                     sameCycle: { $0.isSameFiveHourCycle(as: $1) }
                 ),
-                sevenDayRemainingPercent: quotaRemaining(
+                sevenValue: quotaRemaining(
                     from: latestSeven,
                     to: nextSeven,
                     previousBoundary: binStart,
@@ -1226,24 +1234,10 @@ final class QuotaHistoryDatabase: @unchecked Sendable {
                     bridgeEnd: \.sevenBridgeEnd,
                     sameCycle: { $0.isSameSevenDayCycle(as: $1) }
                 ),
-                fiveHourObservations: observations.compactMap { row in
-                    quotaObservation(
-                        from: row,
-                        remaining: \.fiveHourRemainingPercent,
-                        resetsAt: \.fiveHourResetsAt,
-                        cycleID: \.fiveHourCycleID
-                    )
-                },
-                sevenDayObservations: observations.compactMap { row in
-                    quotaObservation(
-                        from: row,
-                        remaining: \.sevenDayRemainingPercent,
-                        resetsAt: \.sevenDayResetsAt,
-                        cycleID: \.sevenDayCycleID
-                    )
-                }
+                fiveStart: fiveStart, sevenStart: sevenStart
             )
         }
+        return builder.finish()
     }
 
     private static func quotaObservation(

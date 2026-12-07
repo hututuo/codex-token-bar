@@ -563,8 +563,10 @@ struct QuotaHistoryRecentBucket: Identifiable, Equatable, Sendable {
     let start: Date
     let fiveHourRemainingPercent: Double?
     let sevenDayRemainingPercent: Double?
-    let fiveHourObservations: [QuotaHistoryObservation]
-    let sevenDayObservations: [QuotaHistoryObservation]
+    // All buckets from one projection share two contiguous backing buffers.
+    // Empty slices use the standard empty buffer and retain no history storage.
+    let fiveHourObservations: ArraySlice<QuotaHistoryObservation>
+    let sevenDayObservations: ArraySlice<QuotaHistoryObservation>
 
     init(
         start: Date,
@@ -576,8 +578,38 @@ struct QuotaHistoryRecentBucket: Identifiable, Equatable, Sendable {
         self.start = start
         self.fiveHourRemainingPercent = fiveHourRemainingPercent
         self.sevenDayRemainingPercent = sevenDayRemainingPercent
-        self.fiveHourObservations = fiveHourObservations
-        self.sevenDayObservations = sevenDayObservations
+        self.fiveHourObservations = fiveHourObservations[...]
+        self.sevenDayObservations = sevenDayObservations[...]
+    }
+
+    init(start: Date, fiveHourRemainingPercent: Double?, sevenDayRemainingPercent: Double?,
+         fiveHourObservationSlice: ArraySlice<QuotaHistoryObservation>,
+         sevenDayObservationSlice: ArraySlice<QuotaHistoryObservation>) {
+        self.start = start
+        self.fiveHourRemainingPercent = fiveHourRemainingPercent
+        self.sevenDayRemainingPercent = sevenDayRemainingPercent
+        self.fiveHourObservations = fiveHourObservationSlice.isEmpty ? [] : fiveHourObservationSlice
+        self.sevenDayObservations = sevenDayObservationSlice.isEmpty ? [] : sevenDayObservationSlice
+    }
+}
+
+/// Collect observations before slicing: appending after handing out a slice would
+/// copy the backing buffer for each bucket. Ranges are resolved only once at finish.
+struct QuotaHistoryBucketBuilder {
+    var five: [QuotaHistoryObservation] = []
+    var seven: [QuotaHistoryObservation] = []
+    private var buckets: [(start: Date, five: Double?, seven: Double?, fiveRange: Range<Int>, sevenRange: Range<Int>)] = []
+
+    mutating func append(start: Date, fiveValue: Double?, sevenValue: Double?, fiveStart: Int, sevenStart: Int) {
+        buckets.append((start, fiveValue, sevenValue, fiveStart..<five.count, sevenStart..<seven.count))
+    }
+
+    func finish() -> [QuotaHistoryRecentBucket] {
+        buckets.map { bucket in
+            QuotaHistoryRecentBucket(start: bucket.start, fiveHourRemainingPercent: bucket.five,
+                sevenDayRemainingPercent: bucket.seven,
+                fiveHourObservationSlice: five[bucket.fiveRange], sevenDayObservationSlice: seven[bucket.sevenRange])
+        }
     }
 }
 

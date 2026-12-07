@@ -119,5 +119,6 @@ struct DashboardRecentUsageChart: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }.frame(maxWidth: 980, alignment: .leading)
+        .onDisappear { projection.clear() }
     }
 }

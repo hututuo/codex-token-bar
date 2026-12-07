@@ -77,6 +77,18 @@ final class TrackedFile {
         parser = TranscriptParser(family: family, agentId: path, fileID: fileID, root: root, selectedSources: selectedSources)
     }
 
+    @discardableResult
+    func compactIdleDatabaseHistory(nowMs: Int64, nowNs: UInt64) -> Bool {
+        guard family == .antigravity, !isDirty, !wholeReadInFlight, !wholeReadAgain,
+              nowMs - lastStat.modifiedMs >= TranscriptSession.parserIdleMs,
+              nowNs >= lastReadNs,
+              nowNs - lastReadNs >= UInt64(TranscriptSession.parserIdleMs) * 1_000_000,
+              reader.canCompactDatabaseHistory,
+              parser.compactIdleDatabaseHistory() else { return false }
+        reader.prepareDatabaseHistoryReplay()
+        return true
+    }
+
     func hasChanged(comparedTo stat: FileStat) -> Bool {
         stat.size != lastStat.size || stat.modifiedNs != lastStat.modifiedNs || stat.identity != lastStat.identity
     }

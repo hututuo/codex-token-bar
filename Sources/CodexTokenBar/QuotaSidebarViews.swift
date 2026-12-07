@@ -759,6 +759,7 @@ struct QuotaSidebarDetailView: View {
         .onAppear { updateQuotaHistoryDemand() }
         .onChange(of: controller.interaction.detail) { _, _ in updateQuotaHistoryDemand() }
         .onDisappear {
+            clientProjectionCache.clear()
             history.setProjectionDemand(nil, consumer: quotaHistoryConsumer)
             clients.setQuotaHistoryDemand(nil, consumer: quotaHistoryConsumer)
         }

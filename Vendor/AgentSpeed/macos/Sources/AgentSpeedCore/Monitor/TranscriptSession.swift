@@ -118,6 +118,8 @@ final class TranscriptSession {
     /// Database connections unused this long are closed, and at most `maxOpenDatabases` stay open (METRICS 5.4).
     static let databaseIdleNs: UInt64 = 60_000_000_000
     static let maxOpenDatabases = 16
+    /// Quiet terminal conversations retain only their summary and compact replay ownership.
+    static let parserIdleMs: Int64 = 5 * 60_000
     /// Deduplication owner of every OpenCode row; transcript files count up from 0.
     static let opencodeFileID: FileID = -1
     static let zcodeFileID: FileID = -2
@@ -545,8 +547,19 @@ final class TranscriptSession {
             if file.hasChanged(comparedTo: stat) { changed = read(file, live: true, readContext: readContext) || changed }
         }
         changed = readDirtyDatabases() || changed
-        closeIdleDatabases(nowNs: DispatchTime.now().uptimeNanoseconds)
+        let nowNs = DispatchTime.now().uptimeNanoseconds
+        closeIdleDatabases(nowNs: nowNs)
+        compactIdleDatabaseHistories(nowMs: nowMs, nowNs: nowNs)
         return changed
+    }
+
+    @discardableResult
+    func compactIdleDatabaseHistories(nowMs: Int64, nowNs: UInt64) -> Int {
+        var count = 0
+        for file in files.values {
+            if file.compactIdleDatabaseHistory(nowMs: nowMs, nowNs: nowNs) { count += 1 }
+        }
+        return count
     }
 
     /// Full rediscovery: new files are read from offset 0, vanished files are dropped, and files active today are
@@ -642,6 +655,9 @@ final class TranscriptSession {
         live: Bool,
         readContext: SourceReadContext = .logEvent
     ) -> Bool {
+        // Watchers can report an unchanged directory/database. Dormant history stays dormant.
+        if file.parser.isHistoryCompacted, !file.isDirty,
+           let stat = file.family.stat(file.path), !file.hasChanged(comparedTo: stat) { return false }
         if live, let schedule = wholeFileReads, file.reader.readsWholeFile {
             guard !file.wholeReadInFlight else {
                 file.wholeReadAgain = true
@@ -727,6 +743,7 @@ final class TranscriptSession {
         if result.didReset { file.resetParser() }
         var upserts: [ResponseUpsert] = []
         file.parser.consume(.antigravity(batch), deduper: &deduper) { upserts.append($0) }
+        if file.parser.isHistoryCompacted { file.reader.prepareDatabaseHistoryReplay(); file.isDirty = true }
         let project = projectName(of: file)
         for upsert in upserts { deliver(upsert, project: project, live: live, observation: readObservation, file: file) }
         finishRead(of: file, result: result)
@@ -751,6 +768,7 @@ final class TranscriptSession {
         if result.read.didReset { file.resetParser() }
         var upserts: [ResponseUpsert] = []
         file.parser.consume(result.lines, deduper: &deduper) { upserts.append($0) }
+        if file.parser.isHistoryCompacted { file.reader.prepareDatabaseHistoryReplay(); file.isDirty = true }
         let project = projectName(of: file)
         for upsert in upserts { deliver(upsert, project: project, live: true, observation: readObservation, file: file) }
         finishRead(of: file, result: result.read)

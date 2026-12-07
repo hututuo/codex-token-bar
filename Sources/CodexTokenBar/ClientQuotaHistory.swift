@@ -49,10 +49,11 @@ struct ClientQuotaHistory: Identifiable, Equatable, Sendable {
             let beforeReset = latest.resetsAt.map { boundary < $0 } ?? true
             return fresh && beforeReset ? 100 - latest.usedPercent : fallback
         }
-        return (0..<count).compactMap { offset in
+        var builder = QuotaHistoryBucketBuilder()
+        for offset in 0..<count {
             let date = Date(timeIntervalSince1970: start + Double(offset) * interval)
             let boundary = min(date.addingTimeInterval(interval - 0.000_001), now)
-            var five: [QuotaHistoryObservation] = [], seven: [QuotaHistoryObservation] = []
+            let fiveStart = builder.five.count, sevenStart = builder.seven.count
             while index < samples.count, samples[index].observedAt <= boundary {
                 let sample = samples[index]
                 index += 1
@@ -61,20 +62,22 @@ struct ClientQuotaHistory: Identifiable, Equatable, Sendable {
                     remainingPercent: 100 - sample.usedPercent, resetsAt: sample.resetsAt)
                 if period == "5h" {
                     latestFive = sample
-                    if sample.observedAt >= date { five.append(observation) }
+                    if sample.observedAt >= date { builder.five.append(observation) }
                 } else {
                     latestSeven = sample
-                    if sample.observedAt >= date { seven.append(observation) }
+                    if sample.observedAt >= date { builder.seven.append(observation) }
                 }
             }
-            let fiveValue = value(latestFive, at: boundary, fallback: five.last?.remainingPercent)
-            let sevenValue = value(latestSeven, at: boundary, fallback: seven.last?.remainingPercent)
+            let fiveValue = value(latestFive, at: boundary, fallback: builder.five.count > fiveStart ? builder.five.last?.remainingPercent : nil)
+            let sevenValue = value(latestSeven, at: boundary, fallback: builder.seven.count > sevenStart ? builder.seven.last?.remainingPercent : nil)
             // Chart axes come from usage bins. A missing quota key is already
             // an explicit gap, so empty accounts need no 30-day placeholder array.
-            guard includeEmptyBuckets || fiveValue != nil || sevenValue != nil || !five.isEmpty || !seven.isEmpty else { return nil }
-            return QuotaHistoryRecentBucket(start: date, fiveHourRemainingPercent: fiveValue, sevenDayRemainingPercent: sevenValue,
-                fiveHourObservations: five, sevenDayObservations: seven)
+            guard includeEmptyBuckets || fiveValue != nil || sevenValue != nil
+                || builder.five.count > fiveStart || builder.seven.count > sevenStart else { continue }
+            builder.append(start: date, fiveValue: fiveValue, sevenValue: sevenValue,
+                fiveStart: fiveStart, sevenStart: sevenStart)
         }
+        return builder.finish()
     }
 
     static func period(_ windowID: String) -> String? {

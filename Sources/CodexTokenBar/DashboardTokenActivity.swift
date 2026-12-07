@@ -64,6 +64,7 @@ struct DashboardTokenActivity: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }.frame(maxWidth: 980, alignment: .leading)
+        .onDisappear { projection.clear(); preparedInput = nil; prepared = []; preparedKey = "" }
         .task(id: key) {
             let model = OfficialAPIPriceModel.storedValue(for: priceRaw)
             let input = HeatmapPreparationInput(codex: codex, external: external, allowed: allowed, model: model)

@@ -153,6 +153,8 @@ final class CodexUsageStore: ObservableObject {
     private var aggregateIntervalMinutes =
         UsageRefreshCadenceSettings.defaultBackgroundAggregateIntervalMinutes
     private var mainDashboardVisible = false
+    private var retainsChartHistory = true
+
     private var didFinishInitialLoad = false
     private var didRunPreciseScan = false
     // DashboardRuntime starts the store only after it has reported which
@@ -417,6 +419,42 @@ final class CodexUsageStore: ObservableObject {
         }
     }
 
+    /// Compact menu/floating summaries need totals, today's values and model rows.
+    /// Full chart/attribution consumers explicitly keep history; reopening hydrates
+    /// from the durable index even when its numeric generation has not advanced.
+    func setRetainsChartHistory(_ retains: Bool) {
+        guard retainsChartHistory != retains else { return }
+        retainsChartHistory = retains
+        if let root = dataSource?.codexHome.path {
+            CodexUsageAnalyzer.sessionEventCache.setSnapshotRetention(retains, for: root)
+        }
+        if retains {
+            refresh(includePreciseScan: true, forceFullTimeSeries: true,
+                requestKind: .automatic, compactSummaryOnly: false)
+        } else {
+            snapshot = Self.releasingChartHistory(from: snapshot)
+        }
+    }
+
+    static func releasingChartHistory(from snapshot: DashboardSnapshot) -> DashboardSnapshot {
+        let cache = snapshot.cacheUsage
+        let summaryCache = TokenCacheUsage(total: cache.total, modelBreakdowns: cache.modelBreakdowns,
+            daily: [], hourly: [], recentBins: [], sessions: [], turns: [],
+            attributionProvenanceEpoch: cache.attributionProvenanceEpoch,
+            attributionGeneration: cache.attributionGeneration,
+            attributionUnsafeSinceGeneration: cache.attributionUnsafeSinceGeneration,
+            attributionCurrentScanUnsafeCauseDetected: cache.attributionCurrentScanUnsafeCauseDetected,
+            attributionSourceMutationDetected: cache.attributionSourceMutationDetected,
+            unreportedCompactionDates: cache.unreportedCompactionDates)
+        return DashboardSnapshot(stats: snapshot.stats, dailyUsage: snapshot.dailyUsage,
+            recentBins: [], hourlyUsage: [], pluginUsage: snapshot.pluginUsage, cacheUsage: summaryCache,
+            usagePrecision: snapshot.usagePrecision, preciseTimeSeriesGeneratedAt: nil,
+            generatedAt: snapshot.generatedAt, lastCheckedAt: snapshot.lastCheckedAt,
+            dataUpdatedAt: snapshot.dataUpdatedAt, homeIdentity: snapshot.homeIdentity, coverageKind: .summary,
+            observedThrough: snapshot.observedThrough, settledThrough: snapshot.settledThrough,
+            exactGeneration: snapshot.exactGeneration, accountingCoverage: snapshot.accountingCoverage)
+    }
+
     // 决策口径：仅紧凑 surface（状态栏/悬浮窗）可见时，周期刷新走轻量
     // summary（索引增量同步 + 三条 SUM SQL），不重建时间序列/排行/摘录。
     func setOnlyCompactSurfaceVisible(_ visible: Bool) {
@@ -465,6 +503,9 @@ final class CodexUsageStore: ObservableObject {
             preciseObservationSessionID = UUID()
             startupPreciseRefreshWindow = nil
             invalidateObservationGapCheck()
+        }
+        if !retainsChartHistory, let root = nextDataSource?.codexHome.path {
+            CodexUsageAnalyzer.sessionEventCache.setSnapshotRetention(false, for: root)
         }
         dataSource = nextDataSource
         dataSourceIdentity = nextIdentity
@@ -1657,6 +1698,9 @@ final class CodexUsageStore: ObservableObject {
             Calendar.current.isDate($0.date, inSameDayAs: self.snapshot.generatedAt)
         }
         snapshotSourceID = sourceID
+        if !retainsChartHistory {
+            self.snapshot = Self.releasingChartHistory(from: self.snapshot)
+        }
     }
 
     private static func dashboardStatsEqual(
@@ -2441,7 +2485,7 @@ final class CodexUsageStore: ObservableObject {
             includePreciseScan: true,
             forceFullTimeSeries: preciseTimeSeriesContinuityLossID != nil,
             requestKind: .automatic,
-            compactSummaryOnly: false
+            compactSummaryOnly: !retainsChartHistory
         )
     }
 

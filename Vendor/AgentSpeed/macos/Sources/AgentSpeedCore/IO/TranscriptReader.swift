@@ -60,6 +60,12 @@ struct TranscriptReader: Sendable {
     /// An Antigravity database whose `mode=ro` connection is open.
     var hasOpenConnection: Bool { database?.hasOpenConnection == true }
 
+    var canCompactDatabaseHistory: Bool { database?.canCompactHistory == true }
+
+    mutating func prepareDatabaseHistoryReplay() {
+        database?.prepareHistoryReplay()
+    }
+
     mutating func closeConnection() {
         database?.closeConnection()
     }

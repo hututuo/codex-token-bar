@@ -234,7 +234,7 @@ extension RecentUsageChart {
 
     nonisolated private static func quotaObservations(
         _ buckets: [QuotaHistoryRecentBucket?],
-        keyPath: KeyPath<QuotaHistoryRecentBucket, [QuotaHistoryObservation]>
+        keyPath: KeyPath<QuotaHistoryRecentBucket, ArraySlice<QuotaHistoryObservation>>
     ) -> [QuotaHistoryObservation] {
         let ordered = buckets
             .compactMap { $0 }

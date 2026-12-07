@@ -589,6 +589,27 @@ extension CodexUsageAnalyzer {
         private var snapshotStorage: [String: (signature: SessionTreeSignature, snapshot: DashboardSnapshot)] = [:]
         private var persistentExactSnapshotStorage: [String: (signature: SessionTreeSignature, payload: PersistentExactSnapshot)] = [:]
         private var didLoadPersistentExactSnapshotRoots = Set<String>()
+        private var uncachedSnapshotRoots = Set<String>()
+
+        /// Disable only process-local projections; disk receipts and the exact ledger survive.
+        /// Check the flag at publication too, so a read already in flight cannot refill them.
+        func setSnapshotRetention(_ retain: Bool, for root: String) {
+            let canonical = Self.canonicalRootPath(root)
+            lock.withLock {
+                if retain {
+                    uncachedSnapshotRoots.remove(canonical)
+                } else {
+                    uncachedSnapshotRoots.insert(canonical)
+                    snapshotStorage = snapshotStorage.filter { Self.canonicalRootPath($0.key) != canonical }
+                    persistentExactSnapshotStorage.removeValue(forKey: canonical)
+                    didLoadPersistentExactSnapshotRoots.remove(canonical)
+                }
+            }
+        }
+
+        var retainedSnapshotCount: Int {
+            lock.withLock { snapshotStorage.count + persistentExactSnapshotStorage.count }
+        }
         private var persistentExactSnapshotLoads: [String: DispatchGroup] = [:]
         private var snapshotBuildCount = 0
         private var fullSessionParseCount = 0
@@ -698,6 +719,7 @@ extension CodexUsageAnalyzer {
             signature: SessionTreeSignature
         ) {
             lock.withLock {
+                guard !uncachedSnapshotRoots.contains(Self.canonicalRootPath(root)) else { return }
                 snapshotStorage[root] = (signature, snapshot)
             }
         }
@@ -719,11 +741,10 @@ extension CodexUsageAnalyzer {
                 signature: signature
             )
             lock.lock()
-            persistentExactSnapshotStorage[canonicalRoot] = (
-                signature,
-                persistentPayload
-            )
-            didLoadPersistentExactSnapshotRoots.insert(canonicalRoot)
+            if !uncachedSnapshotRoots.contains(canonicalRoot) {
+                persistentExactSnapshotStorage[canonicalRoot] = (signature, persistentPayload)
+                didLoadPersistentExactSnapshotRoots.insert(canonicalRoot)
+            }
             lock.unlock()
             Self.persistPersistentExactSnapshot(persistentPayload)
         }
@@ -777,10 +798,10 @@ extension CodexUsageAnalyzer {
                     root: canonicalRoot
                 )
                 lock.lock()
-                if let loaded {
-                    persistentExactSnapshotStorage[canonicalRoot] = loaded
+                if !uncachedSnapshotRoots.contains(canonicalRoot) {
+                    if let loaded { persistentExactSnapshotStorage[canonicalRoot] = loaded }
+                    didLoadPersistentExactSnapshotRoots.insert(canonicalRoot)
                 }
-                didLoadPersistentExactSnapshotRoots.insert(canonicalRoot)
                 persistentExactSnapshotLoads.removeValue(forKey: canonicalRoot)
                 lock.unlock()
                 loading.leave()
@@ -841,10 +862,10 @@ extension CodexUsageAnalyzer {
 
                 let loaded = Self.loadPersistentExactSnapshot(root: canonicalRoot)
                 lock.lock()
-                if let loaded {
-                    persistentExactSnapshotStorage[canonicalRoot] = loaded
+                if !uncachedSnapshotRoots.contains(canonicalRoot) {
+                    if let loaded { persistentExactSnapshotStorage[canonicalRoot] = loaded }
+                    didLoadPersistentExactSnapshotRoots.insert(canonicalRoot)
                 }
-                didLoadPersistentExactSnapshotRoots.insert(canonicalRoot)
                 persistentExactSnapshotLoads.removeValue(forKey: canonicalRoot)
                 lock.unlock()
                 loading.leave()
@@ -938,6 +959,7 @@ extension CodexUsageAnalyzer {
         func clearForTesting() {
             lock.lock()
             storage.removeAll()
+            uncachedSnapshotRoots.removeAll()
             snapshotStorage.removeAll()
             snapshotBuildCount = 0
             fullSessionParseCount = 0

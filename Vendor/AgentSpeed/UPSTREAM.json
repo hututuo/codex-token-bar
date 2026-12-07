@@ -8,6 +8,10 @@
       "reason": "Token Bar local strict Draft-1 WebSocket capability/limit parsing; upstream has no equivalent file, and HTTP remains the default.",
       "sha256": "e70e1feab52fcfe92a7baccbf46c30d2ba643acbb6af1dd222544ec4af7d8f1a"
     },
+    "macos/Tests/AgentSpeedCoreTests/AntigravityHistoryCompactionTests.swift": {
+      "reason": "Verify idle parser memory release, value copies, FIFO-evicted/foreign ownership, no duplicate completion, late model backfill, open/dirty/in-flight guards, inode replacement and off-queue session restoration.",
+      "sha256": "0be7241a2908af4e79978c458290e498889838b87b7c0dbe72e532f9d7c9b53e"
+    },
     "macos/Tests/AgentSpeedCoreTests/ClaudeRecordBoundaryTests.swift": {
       "reason": "Token Bar anonymous large-record boundary regressions through FileTailer, ClaudeLineExtractor and ClaudeParser; verify cross-chunk and partial-append usage, successor records and replay without changing production limits.",
       "sha256": "1a7f8c2cdf0ea60e5e3646fa1ea90d8e3eac20971e80f63e956dc8df22231481"
@@ -612,9 +616,13 @@
       "reason": "Treat only zero-byte regular Antigravity main files without a WAL path as retryable empty placeholders; preserve actual WAL reads and retry after initialization. Align Windows explicit-parent expansion and ACP defaults with the native ledger.",
       "sha256": "bdc31dde7c815d0e68266590ed3952317de512091638777381cce546a2dfda45"
     },
+    "macos/Sources/AgentSpeedCore/Antigravity/AntigravityParser.swift": {
+      "reason": "Release idle terminal Antigravity parser dictionaries after five quiet minutes; retain exact compact response ownership and replay complete changed databases off the live queue without reclaiming old Deduper keys or completing responses twice. Preserve summaries, late model backfill, failure retries and inode replacement semantics.",
+      "sha256": "1c1123cb04a8456dadc830e69e39a8eb671a8cfb7977c32598bc96e31682670f"
+    },
     "macos/Sources/AgentSpeedCore/Antigravity/AntigravityReader.swift": {
-      "reason": "Treat only zero-byte regular Antigravity main files without a WAL path as retryable empty placeholders; preserve actual WAL reads and retry after initialization. Align Windows explicit-parent expansion and ACP defaults with the native ledger.",
-      "sha256": "5788bc2a11deabc65db0306fdefbdc5b4e8b193528ecac65790c1873d2c03333"
+      "reason": "Treat only zero-byte regular Antigravity main files without a WAL path as retryable empty placeholders; preserve actual WAL reads and retry after initialization. Align Windows explicit-parent expansion and ACP defaults with the native ledger. Release idle terminal Antigravity parser dictionaries after five quiet minutes; retain exact compact response ownership and replay complete changed databases off the live queue without reclaiming old Deduper keys or completing responses twice. Preserve summaries, late model backfill, failure retries and inode replacement semantics.",
+      "sha256": "edb341d12c911bdafd8680c9f6710598d81962ad12b36235ff807a6d1cb98bf7"
     },
     "macos/Sources/AgentSpeedCore/Engine/DayLedger.swift": {
       "reason": "Token Bar uses fixed 256-second sparse pages for the unchanged 25-hour all-source buckets. Allocate only touched seconds, skip unallocated gaps in peak scans, and preserve per-second clamping/order, capacity bounds, peak semantics, copy-on-write isolation, totals and source subsets.",
@@ -657,8 +665,8 @@
       "sha256": "be26736708f520d776e44496ab72f12389aeac5b40e66e484a635c531997e4f1"
     },
     "macos/Sources/AgentSpeedCore/IO/TranscriptReader.swift": {
-      "reason": "Token Bar shared physical transcript reads: preserves upstream parsers, counters and independent cursors; verification bypasses cache. Swift injects SharedSourceIO; Windows injects bounded anonymous-pipe reads with local-root and file-identity checks. SQLite keeps native read-only WAL queries; Windows denies remote/reparse/cloud-recall paths before opening sources.",
-      "sha256": "f76165654213faa30723455bbbd5836091e0cb34087f39c51eae9c869b175af2"
+      "reason": "Token Bar shared physical transcript reads: preserves upstream parsers, counters and independent cursors; verification bypasses cache. Swift injects SharedSourceIO; Windows injects bounded anonymous-pipe reads with local-root and file-identity checks. SQLite keeps native read-only WAL queries; Windows denies remote/reparse/cloud-recall paths before opening sources. Release idle terminal Antigravity parser dictionaries after five quiet minutes; retain exact compact response ownership and replay complete changed databases off the live queue without reclaiming old Deduper keys or completing responses twice. Preserve summaries, late model backfill, failure retries and inode replacement semantics.",
+      "sha256": "808c07308b68f8408997ca03fe759da2647870674ffc36795e336c6bfd79803a"
     },
     "macos/Sources/AgentSpeedCore/IO/ZstdFrameTailer.swift": {
       "reason": "Token Bar shared physical transcript reads: preserves upstream parsers, counters and independent cursors; verification bypasses cache. Swift injects SharedSourceIO; Windows injects bounded anonymous-pipe reads with local-root and file-identity checks. SQLite keeps native read-only WAL queries; Windows denies remote/reparse/cloud-recall paths before opening sources.",
@@ -693,16 +701,16 @@
       "sha256": "f38ef496a53582ef197cbf3f13b57aa89dd2458d72328f20fbcd303fc015f66e"
     },
     "macos/Sources/AgentSpeedCore/Monitor/TrackedFile.swift": {
-      "reason": "Retain read-trigger provenance across throttled database reads and deferred whole-file reads. Project AgentState through an inout borrow of the stored parser to avoid copying all parser payloads on the serial monitor queue. Retain small per-file facts for incremental session counts and warnings. Support per-client Claude root sets in one monitor, preserve legacy shared-root configuration, and keep root ownership, availability, parser resets and pre-dedupe filtering consistent.",
-      "sha256": "0ebde90c7e8278ea42d8ca9e102bfb2563ce7106fd91905fceba98b2fb6a06f8"
+      "reason": "Retain read-trigger provenance across throttled database reads and deferred whole-file reads. Project AgentState through an inout borrow of the stored parser to avoid copying all parser payloads on the serial monitor queue. Retain small per-file facts for incremental session counts and warnings. Support per-client Claude root sets in one monitor, preserve legacy shared-root configuration, and keep root ownership, availability, parser resets and pre-dedupe filtering consistent. Release idle terminal Antigravity parser dictionaries after five quiet minutes; retain exact compact response ownership and replay complete changed databases off the live queue without reclaiming old Deduper keys or completing responses twice. Preserve summaries, late model backfill, failure retries and inode replacement semantics.",
+      "sha256": "7a637a78520f0ac01a6c202b9a8c4e297a3885ff3b11bc60a0b42e39cef68cb1"
     },
     "macos/Sources/AgentSpeedCore/Monitor/TranscriptLocations.swift": {
       "reason": "Discover standalone ACP and macOS Orca Antigravity stores by default and expand explicitly selected parent directories; preserve direct store/conversations selection and backup exclusion without changing parsing or reporting consent. Support per-client Claude root sets in one monitor, preserve legacy shared-root configuration, and keep root ownership, availability, parser resets and pre-dedupe filtering consistent.",
       "sha256": "8a78c810a817df0f1caa6ea54990781ef9eb2e4d89f9516fcfdbaac2c193e49f"
     },
     "macos/Sources/AgentSpeedCore/Monitor/TranscriptSession.swift": {
-      "reason": "Capture and merge local log/poll read observations through transcript, database, and whole-file reads; keep provider event timing distinct. Preserve shared positioned IO and source-read provenance; backport c668286 bounded quiet-file rediscovery (24h hot set and one sixth older files each round). Use the fresh TrackedFile state projection without copying its full parser for snapshot counts and warnings. Maintain session count, malformed and unsupported totals alongside successful parser updates; rebuild date-sensitive counts on local day changes. Read per-client Claude root sets once with overlapping-root ownership, filter excluded copies before shared dedupe, and bound startup decode output to ordered 16-file/64-MiB windows while preserving read offsets and ownership order. Apply the existing idle/open connection cap between database startup decode windows so consumed WAL readers do not accumulate across the entire backlog. Give source-root lookup a distinct argument label to preserve existing family-root enum inference. Keep Claude root ownership independent of enablement, including disabled nested selections; only enabled roots are read or watched and disabled source paths remain hidden. Forward the immutable parser revision directly to the engine without copying its response payload.",
-      "sha256": "e34c02916d9186406096f62b66cb39e76c216f79242add5d7e410ef5996edaf6"
+      "reason": "Capture and merge local log/poll read observations through transcript, database, and whole-file reads; keep provider event timing distinct. Preserve shared positioned IO and source-read provenance; backport c668286 bounded quiet-file rediscovery (24h hot set and one sixth older files each round). Use the fresh TrackedFile state projection without copying its full parser for snapshot counts and warnings. Maintain session count, malformed and unsupported totals alongside successful parser updates; rebuild date-sensitive counts on local day changes. Read per-client Claude root sets once with overlapping-root ownership, filter excluded copies before shared dedupe, and bound startup decode output to ordered 16-file/64-MiB windows while preserving read offsets and ownership order. Apply the existing idle/open connection cap between database startup decode windows so consumed WAL readers do not accumulate across the entire backlog. Give source-root lookup a distinct argument label to preserve existing family-root enum inference. Keep Claude root ownership independent of enablement, including disabled nested selections; only enabled roots are read or watched and disabled source paths remain hidden. Forward the immutable parser revision directly to the engine without copying its response payload. Release idle terminal Antigravity parser dictionaries after five quiet minutes; retain exact compact response ownership and replay complete changed databases off the live queue without reclaiming old Deduper keys or completing responses twice. Preserve summaries, late model backfill, failure retries and inode replacement semantics.",
+      "sha256": "88e4c413d7a123c3f64523bbcddec1ebdbe97e0aa120dbec0394970700c82f0f"
     },
     "macos/Sources/AgentSpeedCore/Parsing/ClaudeLine.swift": {
       "reason": "Recognize explicit Claude API/stream errors as local display-stop metadata and backport upstream b89d983 toolEndsTurn extraction. Extract bounded local-only Claude task labels from agentName, title/customTitle, summary or first direct user text; do not retain full text or change token accounting.",
@@ -741,8 +749,8 @@
       "sha256": "fae32b7a9373dc828b9efea0e3f90586dd5d8e3737dcc6bdb18ef17509990e45"
     },
     "macos/Sources/AgentSpeedCore/Parsing/TranscriptParser.swift": {
-      "reason": "Select the one initialized parser directly when projecting AgentState; avoid nil-coalescing autoclosure copies of the aggregate in each live snapshot without changing value semantics or accounting. Store only the active parser payload in copy-on-write storage to avoid reserving all nine machines per tracked file, preserving independent parser values. Support per-client Claude root sets in one monitor, preserve legacy shared-root configuration, and keep root ownership, availability, parser resets and pre-dedupe filtering consistent.",
-      "sha256": "5ecc836b1b2c4b0d2a21543cebe75352c840066a09592cddc7bf7d4c0e735acf"
+      "reason": "Select the one initialized parser directly when projecting AgentState; avoid nil-coalescing autoclosure copies of the aggregate in each live snapshot without changing value semantics or accounting. Store only the active parser payload in copy-on-write storage to avoid reserving all nine machines per tracked file, preserving independent parser values. Support per-client Claude root sets in one monitor, preserve legacy shared-root configuration, and keep root ownership, availability, parser resets and pre-dedupe filtering consistent. Release idle terminal Antigravity parser dictionaries after five quiet minutes; retain exact compact response ownership and replay complete changed databases off the live queue without reclaiming old Deduper keys or completing responses twice. Preserve summaries, late model backfill, failure retries and inode replacement semantics.",
+      "sha256": "54d4392d59ae61c1d288b0d67e568243fd10fb01e6285ed86fb34abd0252d12b"
     },
     "macos/Sources/AgentSpeedCore/Pricing/BundledPriceAssets.swift": {
       "reason": "Price assets only from reviewed upstream f32bc2945bce5dcfc94d6befb28dcb2e0abc9532: version 4 adds five Kimi/MiMo entries and documented Kimi aliases. Existing model prices, tiers and periods, including the GPT-6.1 Terra fix, are unchanged. SDK code remains pinned. Local v5 adds Fable 5.2 standard/fast rates and its documented alias from official Claude pricing evidence reviewed 2026-11-10; preserves all 199 prior entries, tiers and periods. SDK and upstream pin remain unchanged.",

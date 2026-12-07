@@ -57,3 +57,10 @@
 
 - Swift `LineSplitter` trims unused capacity above 64 KiB after consuming a chunk, retaining every byte of an unfinished line. A completed long line no longer leaves a large empty buffer in an idle tracked file. Oversized-line handling, offsets and parsed output are unchanged.
 - Regression tests cover a long line followed by a short unfinished tail, independent copied splitters and an oversized fragmented line. Windows already exposes an idle `Trim` operation; its reader is unchanged. The upstream revision and original hashes remain pinned, with this adaptation recorded separately.
+
+## Local idle Antigravity parser retention (2026-12-07)
+
+- A terminal database quiet for five minutes releases generation/model/executor/response/malformed-step dictionaries, keeping AgentState and a sorted exact step/key ownership checkpoint. Open steps, pending reads and in-flight reads prevent compaction.
+- Only an actual later database/WAL change schedules a complete replay through the existing background whole-file reader. Previously owned steps update records without claiming the bounded Deduper again or emitting completions; previously foreign steps stay excluded even after FIFO eviction. New rows use normal ownership. Inode replacement still resets the parser; unsuccessful replay preserves the prior summary and retries.
+- The checkpoint deliberately retains exact response keys, avoiding hash collisions and preserving copied-history semantics. It omits all response usage/timing/model payloads and generation step sets. Claude already has a bounded response-merge window; Codex retains only incremental scalars, so neither parser is reset by this policy. Windows is unchanged.
+- The pinned upstream revision and original hashes remain unchanged. `UPSTREAM.json` records the local source patches and dedicated regression suite.

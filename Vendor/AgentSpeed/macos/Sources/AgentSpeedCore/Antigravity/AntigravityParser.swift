@@ -37,6 +37,50 @@ struct AntigravityParser: Sendable {
     private var emitted: [String: Emitted] = [:]
     /// Step idx whose malformed metadata was counted by an earlier read (open rows are read again).
     private var malformedSteps: Set<Int64> = []
+    private var highestStepIdx: Int64 = -1
+    /// Only compact row/key ownership survives dormancy, never response/model payloads.
+    /// Do not rely on the bounded global Deduper: its older keys may have been evicted.
+    private struct ReplayCheckpoint: Sendable {
+        var throughStep: Int64
+        struct Ownership: Sendable {
+            var idx: Int64
+            var key: String
+        }
+        var ownedSteps: [Ownership]
+
+        func owns(_ idx: Int64, key: String) -> Bool {
+            var lower = 0, upper = ownedSteps.count
+            while lower < upper {
+                let middle = lower + (upper - lower) / 2
+                if (ownedSteps[middle].idx, ownedSteps[middle].key) < (idx, key) { lower = middle + 1 } else { upper = middle }
+            }
+            return lower < ownedSteps.count && ownedSteps[lower].idx == idx && ownedSteps[lower].key == key
+        }
+    }
+    private var replayCheckpoint: ReplayCheckpoint?
+    private(set) var isCompacted = false
+
+    /// Diagnostics also make the allocation-lifetime regression deterministic.
+    var retainedHistoryEntryCount: Int {
+        generations.count + generationOfStep.count + executors.count + emitted.count + malformedSteps.count
+    }
+
+    /// The owner must arrange a complete read before consuming again and exclude open rows.
+    @discardableResult
+    mutating func compactIdleHistory() -> Bool {
+        guard !isCompacted, !isUnsupported, state.phase == .idle, retainedHistoryEntryCount > 0 else { return false }
+        replayCheckpoint = ReplayCheckpoint(throughStep: highestStepIdx, ownedSteps: emitted.map {
+            ReplayCheckpoint.Ownership(idx: $0.value.idx, key: $0.key)
+        }.sorted { ($0.idx, $0.key) < ($1.idx, $1.key) })
+        generations = [:]
+        generationOfStep = [:]
+        executors = [:]
+        emitted = [:]
+        malformedSteps = []
+        latest = nil
+        isCompacted = true
+        return true
+    }
 
     init(agentId: String, fileID: FileID) {
         self.agentId = agentId
@@ -51,8 +95,16 @@ struct AntigravityParser: Sendable {
     }
 
     mutating func consume(_ batch: AntigravityBatch, deduper: inout Deduper, emit: (ResponseUpsert) -> Void) {
+        // A failed/unsupported replay must retain the summary and checkpoint for a retry.
+        if isCompacted {
+            guard !batch.unsupported, !batch.steps.isEmpty else { return }
+            let checkpoint = replayCheckpoint
+            self = Self(agentId: agentId, fileID: fileID)
+            replayCheckpoint = checkpoint
+        }
         isUnsupported = batch.unsupported
         guard !batch.unsupported else { return }
+        defer { replayCheckpoint = nil }
         if let trajectory = batch.trajectory, !trajectoryApplied {
             trajectoryApplied = true
             apply(trajectory)
@@ -85,6 +137,7 @@ struct AntigravityParser: Sendable {
         }
         var counted: Set<Int64> = []
         for row in batch.steps {
+            highestStepIdx = max(highestStepIdx, row.idx)
             guard let value = row.metadata else { continue }
             guard case .line(let metadata) = value else {
                 if !malformedSteps.contains(row.idx) {
@@ -134,6 +187,12 @@ struct AntigravityParser: Sendable {
         guard row.stepType == AntigravityStep.plannerResponse, !AntigravityStep.isOpen(row.status),
               let usage = metadata.usage, usage.hasTokens else { return }
         let key = usage.key ?? "antigravity:\(conversationId):\(row.idx)"
+        let replayed = replayCheckpoint.map { row.idx <= $0.throughStep } ?? false
+        if replayed {
+            // Rebuild only responses this parser actually owned. Replaying foreign rows
+            // must not reclaim evicted keys or churn the global FIFO's ownership order.
+            guard replayCheckpoint?.owns(row.idx, key: key) == true else { return }
+        }
         guard !deduper.isOwnedByOtherFile(key, for: fileID) else { return }
         var startMs = metadata.createdMs
         let endMs: Int64
@@ -145,7 +204,7 @@ struct AntigravityParser: Sendable {
             startMs = nil
         }
         if AntigravityStep.failedStatuses.contains(row.status) { startMs = nil }
-        let claim = deduper.claim(key, for: fileID)
+        let claim: Deduper.Claim = replayed ? .sameFile : deduper.claim(key, for: fileID)
         let record = ResponseRecord(
             key: key, source: .antigravity, agentId: agentId, model: model(forStep: row.idx), startMs: startMs,
             endMs: endMs, usage: usage.tokens, isFinal: true

@@ -2158,6 +2158,36 @@ final class CodexUsageStoreTests: XCTestCase {
         XCTAssertEqual(store.sourceBindingGeneration, oldBindingGeneration + 1)
     }
 
+    func testClosingChartDemandDropsArraysAndReopeningRehydratesSameGeneration() async {
+        let root = "/tmp/codex-token-bar-tests/history-demand-\(UUID().uuidString)"
+        defer { CodexUsageAnalyzer.sessionEventCache.setSnapshotRetention(true, for: root) }
+        let source = CodexDataSource(codexHome: URL(fileURLWithPath: root), origin: .defaultHome)
+        let full = makeSnapshot(totalTokens: 1_000, dayTokens: 100, preciseTimeSeriesGeneratedAt: Date())
+        let loader = CompactSummaryProbeLoader(preciseResults: [full, full],
+            summary: CodexUsageAnalyzer.CompactUsageSummary(totalTokens: 1_500,
+                todayTokens: 300, todayCalls: 7, todayModelBreakdowns: [], generatedAt: Date()))
+        let store = CodexUsageStore(resolver: StaticCodexDataSourceResolver(source: source),
+            snapshotLoader: loader, autoStart: false)
+        store.setBackgroundActivityEnabled(true)
+        await waitUntil("first chart") { !store.snapshot.recentBins.isEmpty && !store.isRefreshing }
+        let today = store.todayUsageSummary
+        store.setRetainsChartHistory(false)
+        XCTAssertTrue(store.snapshot.recentBins.isEmpty && store.snapshot.hourlyUsage.isEmpty)
+        XCTAssertEqual(store.snapshot.stats.totalTokens, 1_000)
+        XCTAssertEqual(store.todayUsageSummary?.tokens, today?.tokens)
+        store.setOnlyCompactSurfaceVisible(true)
+        store.requestAggregateRefreshForTesting()
+        await waitUntil("closed chart summary") { store.snapshot.stats.totalTokens == 1_500 && !store.isRefreshing }
+        XCTAssertTrue(store.snapshot.recentBins.isEmpty && store.snapshot.cacheUsage.attributionEvents.isEmpty)
+        XCTAssertEqual(store.todayUsageSummary?.tokens, 300)
+        store.setRetainsChartHistory(true)
+        await waitUntil("restored chart") { !store.snapshot.recentBins.isEmpty && !store.isRefreshing }
+        let count = await loader.preciseLoadCount
+        XCTAssertEqual(count, 2)
+        XCTAssertEqual(store.snapshot.recentBins, full.recentBins)
+        store.setBackgroundActivityEnabled(false)
+    }
+
     func testCompactOnlySurfaceRefreshUsesLightSummaryInsteadOfFullRebuild() async {
         let firstPreciseCoverageAt = Date(timeIntervalSince1970: 1_800)
         let secondPreciseCoverageAt = Date(timeIntervalSince1970: 2_100)

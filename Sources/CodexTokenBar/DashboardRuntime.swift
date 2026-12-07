@@ -696,6 +696,9 @@ final class DashboardRuntime: ObservableObject {
             statusSummaryPresented: statusBarSummaryPresented,
             quotaSidebarEnabled: configuration.quotaSidebarEnabled
         )
+        // The sidebar still consumes Codex bins and attribution projections.
+        // Keep that owner conservative; ordinary menu/floating summaries do not.
+        usageStore.setRetainsChartHistory(dashboardVisible || configuration.quotaSidebarEnabled)
         usageStore.setOnlyCompactSurfaceVisible(onlyCompactSurfaceVisible)
         usageStore.setUsageRefreshCadence(
             UsageRefreshCadenceSettings.load(defaults: settings),

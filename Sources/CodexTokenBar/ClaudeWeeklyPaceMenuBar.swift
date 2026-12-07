@@ -26,17 +26,19 @@ struct ClaudeWeeklyPaceAccount: Identifiable, Equatable {
 }
 
 @MainActor
-final class ClaudeWeeklyPaceMenuBarController: NSObject {
+final class ClaudeWeeklyPaceMenuBarController: NSObject, NSPopoverDelegate {
     static let shared = ClaudeWeeklyPaceMenuBarController()
-    private let store = MultiClientUsageStore.shared
+    private let store: MultiClientUsageStore
     private let historyConsumer = UUID()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
     private var clock: Timer?
     private var started = false
 
-    private override init() {
+    init(store: MultiClientUsageStore = .shared) {
+        self.store = store
         super.init()
+        popover.delegate = self
         popover.behavior = .transient
         popover.animates = true
         popover.contentSize = NSSize(width: 392, height: 560)
@@ -46,7 +48,6 @@ final class ClaudeWeeklyPaceMenuBarController: NSObject {
     func start() {
         guard !started else { return }
         started = true
-        store.setQuotaHistoryDemand(.dashboard, consumer: historyConsumer)
         ensureStatusItem()
         refresh()
         clock = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
@@ -112,9 +113,20 @@ final class ClaudeWeeklyPaceMenuBarController: NSObject {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            // The menu-bar gauge uses current quota only. History is needed by
+            // the open popover's daily dots, never by the background estimate.
+            setHistoryPresented(true)
             refresh()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        setHistoryPresented(false)
+    }
+
+    func setHistoryPresented(_ presented: Bool) {
+        store.setQuotaHistoryDemand(presented ? .dashboard : nil, consumer: historyConsumer)
     }
 
     private static func miniGauge(used: Double, target: Double, pace: ClaudeWeeklyPacePlan.Pace) -> NSImage {

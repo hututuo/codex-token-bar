@@ -1739,6 +1739,8 @@ final class QuotaHistoryStoreTests: XCTestCase {
         XCTAssertEqual(daily.lastObservedAt, latestAt)
         XCTAssertEqual(snapshot.hourlyBins.flatMap(\.fiveHourObservations).map(\.cycleID), ["g7", "g8"])
         XCTAssertEqual(snapshot.recentBins.flatMap(\.sevenDayObservations).map(\.remainingPercent), [70, 65, 60])
+        XCTAssertEqual(HistoryMemoryRetentionTests.backingBuffers(snapshot.recentBins.map(\.sevenDayObservations)).count, 1)
+        XCTAssertEqual(HistoryMemoryRetentionTests.backingBuffers(snapshot.hourlyBins.map(\.fiveHourObservations)).count, 1)
     }
 
     func testLargeStableHistoryLoadsWithoutQuadraticSpikeScan() throws {

@@ -187,6 +187,13 @@ struct TranscriptParser: Sendable {
     /// An Antigravity database without the expected tables (`unsupportedFormat`).
     var isUnsupported: Bool { antigravity?.value.isUnsupported ?? false }
 
+    var isHistoryCompacted: Bool { antigravity?.value.isCompacted == true }
+    var retainedDatabaseHistoryEntryCount: Int { antigravity?.value.retainedHistoryEntryCount ?? 0 }
+
+    mutating func compactIdleDatabaseHistory() -> Bool {
+        antigravity?.value.compactIdleHistory() ?? false
+    }
+
     /// Decodes one unit of input: a line, or a whole document for Gemini CLI legacy `.json` files. Antigravity
     /// databases are never fed bytes; their reads arrive as batches.
     func decode(_ bytes: UnsafeRawBufferPointer) -> DecodedLine? {
